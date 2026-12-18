@@ -1,0 +1,6 @@
+{
+  "name": "cartoon-in-3d",
+  "private": true,
+  "type": "module",
+  "dependencies": { "playwright": "^1.65.1" }
+}

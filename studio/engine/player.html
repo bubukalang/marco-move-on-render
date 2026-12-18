@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:Montserrat;font-weight:900;src:url(montserrat-900.woff2)}body{margin:0;background:#000}</style></head>
+<body><canvas id="gl"></canvas><canvas id="out"></canvas>
+<script>
+// player.html?ep=ep7&res=720&ss=1.3  — loads the engine + one episode's build files in order
+const ep = new URLSearchParams(location.search).get("ep");
+const files = [`../../episodes/${ep}/build/timing.js`, "draw.js", "engine.js", "lib.js", `../../episodes/${ep}/build/shots.js`, "frame.js"];
+for (const f of files) { const s = document.createElement("script"); s.src = f + "?v=" + Date.now(); s.async = false; document.body.appendChild(s); }
+</script></body></html>
