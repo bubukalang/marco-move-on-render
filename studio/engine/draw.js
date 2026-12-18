@@ -289,6 +289,26 @@ function drawProp(g, p, x, y, t, side = 1) {
         g.fillStyle = "#bcd8f0"; g.beginPath(); g.roundRect(-18, -12, 34, 16, 7); g.fill();
         g.restore();
     }
+    else if (p === "bolo") { // farmer bolo held down at hand
+        g.fillStyle = "#6a4a2a"; g.beginPath(); g.roundRect(x - 9, y - 6, 18, 52, 6); g.fill(); g.stroke();
+        g.fillStyle = "#c8ccd4"; g.beginPath();
+        g.moveTo(x - 11, y + 44); g.lineTo(x + 13, y + 44); g.quadraticCurveTo(x + 22, y + 120, x + 2, y + 158);
+        g.quadraticCurveTo(x - 14, y + 110, x - 11, y + 44); g.closePath(); g.fill(); g.stroke();
+    }
+    else if (p === "basket") { // woven basket (bayong) hanging from hand
+        g.strokeStyle = INK; g.lineWidth = 6;
+        g.beginPath(); g.arc(x, y + 8, 34, Math.PI, 0); g.stroke();
+        g.fillStyle = "#c8a45e"; g.beginPath();
+        g.moveTo(x - 52, y + 6); g.lineTo(x + 52, y + 6); g.lineTo(x + 40, y + 92); g.lineTo(x - 40, y + 92); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = "rgba(90,60,20,0.5)"; g.lineWidth = 4;
+        for (const yy of [28, 50, 72]) { g.beginPath(); g.moveTo(x - 50 + (yy-6)*0.14, y + yy); g.lineTo(x + 50 - (yy-6)*0.14, y + yy); g.stroke(); }
+        g.strokeStyle = INK;
+    }
+    else if (p === "bowl") { // small bowl (tawas / water) at hand
+        g.fillStyle = "#e8e2d2"; g.beginPath();
+        g.moveTo(x - 46, y - 8); g.quadraticCurveTo(x, y + 52, x + 46, y - 8); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = "#9fc4d8"; g.beginPath(); g.ellipse(x, y - 8, 46, 10, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
     else if (p === "plate") {
         g.fillStyle = "#f4f1ea";
         g.beginPath();
@@ -703,6 +723,11 @@ function drawToon(g, s, p) {
         g.fill();
         g.stroke();
     }
+    else if (mouth === "whistle") { // pursed lips for whistling
+        g.ellipse(hx, my, 7, 6, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+    }
     else if (mouth === "frown") {
         g.arc(hx, my + 14, 16, Math.PI * 1.2, Math.PI * 1.8);
         g.stroke();
@@ -983,6 +1008,69 @@ function drawToon(g, s, p) {
         g.arc(hx, top - headR * 0.22, headR * 0.13, 0, Math.PI * 2);
         g.fill();
         g.lineWidth = 4;
+        g.stroke();
+    }
+    else if (s.hat === "salakot") { // wide conical farmer hat (ep3 Mang Domeng)
+        g.fillStyle = hc;
+        g.beginPath();
+        g.moveTo(hx - headR * 1.55, top + headR * 0.34);
+        g.quadraticCurveTo(hx, top - headR * 0.95, hx + headR * 1.55, top + headR * 0.34);
+        g.quadraticCurveTo(hx, top + headR * 0.52, hx - headR * 1.55, top + headR * 0.34);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.strokeStyle = "rgba(90,60,20,0.45)"; g.lineWidth = 3;
+        for (const k of [-0.9,-0.45,0,0.45,0.9]) { g.beginPath(); g.moveTo(hx + k*headR*0.25, top - headR*0.62); g.quadraticCurveTo(hx + k*headR, top - headR*0.1, hx + k*headR*1.5, top + headR*0.36); g.stroke(); }
+        g.strokeStyle = INK;
+    }
+    else if (s.hat === "bandana") { // cloth head wrap tied at side (ep3 albularyo, bukid style)
+        g.fillStyle = hc;
+        // dome wrap over top of head, lower edge above the brows
+        g.beginPath();
+        g.moveTo(hx - headR * 1.14, top + headR * 0.46);
+        g.bezierCurveTo(hx - headR * 1.22, top - headR * 0.95, hx + headR * 1.22, top - headR * 0.95, hx + headR * 1.14, top + headR * 0.46);
+        g.quadraticCurveTo(hx, top + headR * 0.18, hx - headR * 1.02, top + headR * 0.42);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        // folded band across forehead
+        g.fillStyle = darker(hc, 0.82);
+        g.beginPath();
+        g.moveTo(hx - headR * 1.03, top + headR * 0.30);
+        g.quadraticCurveTo(hx, top + headR * 0.06, hx + headR * 1.03, top + headR * 0.30);
+        g.lineTo(hx + headR * 1.0, top + headR * 0.52);
+        g.quadraticCurveTo(hx, top + headR * 0.30, hx - headR * 1.0, top + headR * 0.52);
+        g.closePath();
+        g.fill();
+        g.lineWidth = 5;
+        g.stroke();
+        // white paisley-ish dots on the wrap
+        g.fillStyle = "rgba(255,244,220,0.9)";
+        for (const [dx, dy, r] of [[-0.68,-0.34,0.10],[-0.28,-0.58,0.09],[0.16,-0.46,0.10],[0.60,-0.28,0.09],[-0.48,0.0,0.08],[0.42,0.02,0.08],[0.86,0.14,0.07],[-0.90,0.16,0.07],[0.0,-0.12,0.08]]) {
+            g.beginPath(); g.arc(hx + dx * headR, top + dy * headR, r * headR, 0, Math.PI * 2); g.fill();
+        }
+        // knot + two cloth tails hanging at the side
+        g.fillStyle = hc;
+        for (const [tx, ty, rot] of [[1.18, 0.66, 0.35], [1.36, 0.58, 0.75]]) {
+            g.beginPath();
+            g.moveTo(hx + headR * 0.98, top + headR * 0.38);
+            g.quadraticCurveTo(hx + headR * (tx + 0.18), top + headR * ty, hx + headR * tx, top + headR * (ty + 0.42));
+            g.quadraticCurveTo(hx + headR * (tx - 0.22), top + headR * (ty + 0.28), hx + headR * 0.92, top + headR * 0.55);
+            g.closePath();
+            g.fill();
+            g.lineWidth = 5;
+            g.stroke();
+        }
+        g.beginPath();
+        g.arc(hx + headR * 1.08, top + headR * 0.44, headR * 0.21, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+    }
+    else if (s.hat === "bimpo") { // wet cloth on forehead (fever)
+        g.fillStyle = "#eef4f2";
+        g.beginPath();
+        g.roundRect(hx - headR * 0.72, top + headR * 0.02, headR * 1.44, headR * 0.34, 10);
+        g.fill();
         g.stroke();
     }
     else if (s.hat === "boater") {

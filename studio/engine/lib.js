@@ -1073,3 +1073,164 @@ function buildMPark() { // park path + bench + trees for ending
   let bx = -14; for (let i = 0; i < 8; i++) { const w = 3 + (i % 3), h = 5 + ((i * 41) % 45) / 10; addTo(it, new Geo().box(bx, bx + w, 0, h, 14.5, 17.5), { color: hx(cols[i % 3]) }); bx += w + 0.8; }
   SETS.mpark = { items: it, env: envOutdoor("#ffe4c0", 0.95) };
 }
+
+// ---------------- ep3 sets: palayan / kubo / albularyo (Totoo Ba Ito? sipol) ----------------
+// All ground layers offset in y (no coplanar tops -> no z-flicker). +x = screen left.
+function buildPalayan() { // rice field: pilapil bund down the middle, paddies, patubig, balete, kubo, moon
+  const it = []; seed(301);
+  TX.palayG = ctex(512, 512, (g) => { g.fillStyle = "#4a7a3e"; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 8000, 0.18); });
+  TX.mudP = ctex(512, 512, (g) => { g.fillStyle = "#6e5236"; g.fillRect(0, 0, 512, 512); speckle(g, 512, 512, 7000, 0.2); });
+  TX.waterP = ctex(512, 512, (g) => { g.fillStyle = "#2e5a66"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 220; i++) { g.strokeStyle = `rgba(${rnd() < 0.6 ? "210,235,250" : "25,60,80"},${0.12 + rnd() * 0.22})`; g.lineWidth = 2 + rnd() * 3; const x = rnd() * 512, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 22, y - 5, x + 46 + rnd() * 30, y); g.stroke(); } });
+  addTo(it, new Geo().box(-26, 26, -0.06, -0.02, -8, 46, 5), { tex: TX.palayG, color: [0.85, 0.95, 0.85] }); // base
+  // paddy water sheets either side of the main pilapil (tops at y=0.015, offset from base)
+  for (const [x0, x1] of [[-26, -0.42], [0.42, 26]]) {
+    const wq = new Geo(); wq.quad([x1, 0.015, -8], [x0, 0.015, -8], [x0, 0.015, 46], [x1, 0.015, 46], [[0, 0], [10, 0], [10, 20], [0, 20]]);
+    addTo(it, wq, { tex: TX.waterP, color: [1, 1, 1], spec: 1.5, rough: 0.14, noShadow: true });
+  }
+  // main pilapil (raised bund, top y=0.16) running away from camera + cross bunds
+  addTo(it, new Geo().box(-0.24, 0.24, -0.02, 0.16, -8, 46, 1.2), { tex: TX.mudP, color: [1, 1, 1], outline: 0.01 });
+  addTo(it, new Geo().box(-0.17, 0.17, 0.16, 0.185, -8, 46, 1.2), { tex: TX.mudP, color: [0.82, 0.78, 0.72], outline: 0.006 }); // muddy crest
+  for (const z of [7.5, 14, 22, 32]) addTo(it, new Geo().box(-26, 26, -0.02, 0.13, z - 0.3, z + 0.3, 2.5), { tex: TX.mudP, color: [0.95, 0.95, 0.95], outline: 0.008 });
+  for (const x of [-6.5, 6.5, -13, 13]) addTo(it, new Geo().box(x - 0.3, x + 0.3, -0.02, 0.12, -8, 46, 2.5), { tex: TX.mudP, color: [0.92, 0.92, 0.92], outline: 0.008 });
+  // palay tufts in rows (cones), denser near camera, skip the pilapil
+  const tuft = new Geo(), tuft2 = new Geo(); seed(302);
+  for (let z = -3; z < 30; z += 0.62) for (let x = -11; x <= 11; x += 0.58) {
+    if (Math.abs(x) < 0.75) continue;
+    const jx = x + (rnd() - 0.5) * 0.35, jz = z + (rnd() - 0.5) * 0.4, s = 0.8 + rnd() * 0.55;
+    (rnd() < 0.5 ? tuft : tuft2).cone([jx, 0.02, jz], 0.11 * s, 0.01, 0.5 * s, 6);
+  }
+  addTo(it, tuft, { color: hx("#4f8f3f"), outline: 0.006 });
+  addTo(it, tuft2, { color: hx("#67a34c"), outline: 0.006 });
+  // patubig: water channel crossing at z=4.6 with wooden gate planks + bamboo pipe
+  const ch = new Geo(); ch.quad([7, 0.05, 4.15], [-7, 0.05, 4.15], [-7, 0.05, 5.05], [7, 0.05, 5.05], [[6, 0], [0, 0], [0, 1], [6, 1]]);
+  addTo(it, ch, { tex: TX.waterP, color: [1.05, 1.05, 1.05], spec: 1.6, rough: 0.12, noShadow: true });
+  const gate = new Geo();
+  for (let i = 0; i < 4; i++) gate.box(-0.62 + i * 0.32, -0.36 + i * 0.32, 0.02, 0.62, 4.52, 4.62);
+  gate.box(-0.78, 0.78, 0.55, 0.68, 4.5, 4.64);
+  for (const x of [-0.82, 0.82]) gate.box(x - 0.07, x + 0.07, -0.05, 0.85, 4.48, 4.66);
+  addTo(it, gate, { color: hx("#7a5a36"), outline: 0.012 });
+  const pipe = new Geo(); pipe.cyl([1.7, 0.34, 4.6], 0.11, 2.4, "x", 12); addTo(it, pipe, { color: hx("#a8b06a"), outline: 0.01 });
+  // balete tree (screen right background, x negative) + punso mound
+  const trunk = new Geo(); trunk.cyl([-7.6, 1.7, 15], 0.55, 3.6, "y", 12);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; trunk.cyl([-7.6 + Math.cos(a) * 0.75, 0.7, 15 + Math.sin(a) * 0.75], 0.14, 1.6, "y", 8); }
+  addTo(it, trunk, { color: hx("#4e3a2c"), outline: 0.02 });
+  const canopy = new Geo(); seed(303);
+  for (let i = 0; i < 9; i++) canopy.ellip([-7.6 + (rnd() - 0.5) * 4.2, 4.1 + rnd() * 1.6, 15 + (rnd() - 0.5) * 3.0], [1.45, 1.25, 1.35], 10);
+  addTo(it, canopy, { color: hx("#2f5a38"), outline: 0.018 });
+  const punso = new Geo(); punso.cone([-3.4, 0.0, 8.6], 0.85, 0.08, 0.95, 12); addTo(it, punso, { tex: TX.mudP, color: [0.9, 0.9, 0.9], outline: 0.012 });
+  // coconut trees scattered
+  const ctr = new Geo(), cfr = new Geo(); seed(304);
+  for (const [x, z, s] of [[5.6, 10, 1.1], [8.5, 18, 1.3], [-10.5, 24, 1.4], [11, 28, 1.5], [-5.2, 30, 1.25]]) {
+    ctr.cyl([x, 2.1 * s, z], 0.15 * s, 4.4 * s, "y", 9);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; cfr.ellip([x + Math.cos(a) * 1.05 * s, (4.5 - (i % 3) * 0.22) * s, z + Math.sin(a) * 1.05 * s], [1.05 * s, 0.34 * s, 0.42 * s], 8); }
+    cfr.sphere([x, 4.25 * s, z], 0.3 * s, 10);
+  }
+  addTo(it, ctr, { color: hx("#6e5138"), outline: 0.014 }); addTo(it, cfr, { color: hx("#3c7a44"), outline: 0.012 });
+  // bahay kubo in the distance (screen left, x positive): stilts, walls, nipa roof, lit window
+  const kubo = new Geo();
+  for (const x of [6.2, 9.4]) for (const z of [19.5, 22.5]) kubo.box(x - 0.14, x + 0.14, 0, 1.1, z - 0.14, z + 0.14);
+  kubo.box(5.9, 9.7, 1.1, 3.3, 19.2, 22.8);
+  addTo(it, kubo, { tex: woodTex("#9a7a4e", "#4a3018", 7, true), color: [1, 1, 1], outline: 0.02 });
+  const roof = new Geo(); roof.hexa([[5.5, 3.3, 23.2], [10.1, 3.3, 23.2], [10.1, 3.3, 18.8], [5.5, 3.3, 18.8], [7.8, 5.1, 23.2], [7.8, 5.1, 23.2], [7.8, 5.1, 18.8], [7.8, 5.1, 18.8]]);
+  addTo(it, roof, { color: hx("#8a6f42"), outline: 0.02 });
+  addTo(it, new Geo().box(6.7, 7.7, 1.9, 2.8, 19.05, 19.22), { color: [1, 0.82, 0.5], em: lin("#ffbe6a", 2.4), noShadow: true }); // gasera window
+  addTo(it, new Geo().box(8.3, 9.1, 1.1, 2.9, 19.05, 19.2), { color: hx("#5a4028"), outline: 0.014 }); // door
+  // distant hills + moon + stars (emissive, read at night; pale by day)
+  const hills = new Geo(); hills.cone([-17, -0.1, 42], 13, 0.5, 6.5, 14); hills.cone([15, -0.1, 44], 15, 0.5, 7.5, 14); hills.cone([0, -0.1, 48], 17, 0.5, 5.5, 14);
+  addTo(it, hills, { color: hx("#4a6a58"), outline: 0.02 });
+  const moon = new Geo(); moon.sphere([-8.5, 11.5, 44], 1.7, 22);
+  addTo(it, moon, { color: [0.96, 0.95, 0.88], em: lin("#f2ecd8", 1.5), noShadow: true });
+  const stars = new Geo(); seed(305);
+  for (let i = 0; i < 90; i++) stars.sphere([-24 + rnd() * 48, 7 + rnd() * 13, 42 + rnd() * 6], 0.07 + rnd() * 0.06, 6);
+  addTo(it, stars, { color: [1, 1, 1], em: lin("#dfe8ff", 1.1), noShadow: true });
+  // fireflies low over the palay (small emissive dots; subtle by day, glow at night)
+  const ff = new Geo(); seed(306);
+  for (let i = 0; i < 42; i++) { const x = (rnd() - 0.5) * 15; if (Math.abs(x) < 0.8) continue; ff.sphere([x, 0.45 + rnd() * 0.9, 1 + rnd() * 13], 0.035, 6); }
+  addTo(it, ff, { color: [1, 0.9, 0.55], em: lin("#ffd76a", 2.2), noShadow: true });
+  SETS.palayan = { items: it, env: envOutdoor("#fff0dc", 0.98) };
+  SETS.palayan.env.shadowCenter = [0, 0, 4]; SETS.palayan.env.shadowExtent = 16;
+}
+function kuboRoom(it, wallCol) { // shared kubo interior shell: bamboo walls, wood floor, door, window
+  TX.bamboo = woodTex(wallCol, "#4a3018", 9, true); TX.floorK = woodTex("#7d5a36", "#33200f", 8);
+  room(it, TX.bamboo, TX.floorK, 6, 6, 3.3, null);
+  // banig rug (offset above floor)
+  TX.banig = ctex(512, 512, (g) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? "#c8a45e" : "#a87f42"; g.fillRect(i * 32, 0, 32, 512); } for (let i = 0; i < 16; i++) { g.fillStyle = "rgba(90,60,20,0.25)"; g.fillRect(0, i * 32, 512, 4); } });
+  addTo(it, new Geo().box(-2.1, 2.1, 0.012, 0.04, 0.3, 3.4, 1.6), { tex: TX.banig, color: [1, 1, 1], outline: 0.008 });
+  // door on back wall (screen left, x positive), clearly visible with frame + knob
+  addTo(it, new Geo().box(2.85, 4.15, 0, 2.55, 5.84, 5.98), { color: hx("#5a4028"), outline: 0.016 });
+  addTo(it, new Geo().box(2.98, 4.02, 0.05, 2.42, 5.76, 5.86), { tex: woodTex("#8a683e", "#3d2812", 5, true), color: [1, 1, 1], outline: 0.012 });
+  const knob = new Geo(); knob.sphere([3.85, 1.08, 5.7], 0.05, 10); addTo(it, knob, { color: hx("#3a2c1c"), spec: 0.8, outline: 0.006 });
+  // window with moonlit night outside (back wall, screen right)
+  TX.nightWin = ctex(512, 512, (g) => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#101a3e"); gr.addColorStop(1, "#2a3a68"); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = "#f2ecd8"; g.beginPath(); g.arc(390, 110, 52, 0, 7); g.fill();
+    g.fillStyle = "#ffffff"; seed(307); for (let i = 0; i < 90; i++) g.fillRect(rnd() * 512, rnd() * 380, 3, 3);
+    g.fillStyle = "#16281e"; g.beginPath(); g.moveTo(0, 512); g.lineTo(0, 420); g.quadraticCurveTo(256, 360, 512, 430); g.lineTo(512, 512); g.fill(); }, false);
+  addTo(it, picQuad(-2.6, 2.1, 5.96, 1.9, 1.6), { tex: TX.nightWin, color: [1, 1, 1], em: lin("#aebfe8", 0.28), mode: 2, toonLight: 0, noShadow: true });
+  const wf = new Geo(); wf.box(-3.65, -1.55, 2.9, 3.0, 5.88, 5.98); wf.box(-3.65, -1.55, 1.2, 1.3, 5.88, 5.98);
+  wf.box(-3.65, -3.55, 1.3, 2.9, 5.9, 5.98); wf.box(-1.65, -1.55, 1.3, 2.9, 5.9, 5.98); wf.box(-2.66, -2.54, 1.3, 2.9, 5.9, 5.98);
+  addTo(it, wf, { color: hx("#6e5138"), outline: 0.012 });
+}
+function gasera(it, x, y, z) { // oil lamp on a surface: base, glass, flame glow
+  const b = new Geo(); b.cyl([x, y + 0.07, z], 0.09, 0.14, "y", 14); b.cyl([x, y + 0.2, z], 0.035, 0.14, "y", 10);
+  addTo(it, b, { color: hx("#8a6a3a"), spec: 1.0, outline: 0.008 });
+  const gl = new Geo(); gl.ellip([x, y + 0.34, z], [0.075, 0.13, 0.075], 12);
+  addTo(it, gl, { color: [1, 0.85, 0.55], em: lin("#ffb85e", 2.6), noShadow: true });
+}
+function buildKubo() { // Domeng's bahay kubo interior: bed, table+gasera, door, window
+  const it = []; seed(308); kuboRoom(it, "#a8845a");
+  // bed (screen right): frame, mattress, pillow, blanket layered with offsets
+  addTo(it, new Geo().box(-4.5, -1.9, 0.1, 0.4, 2.9, 5.3), { color: hx("#6a4a30"), outline: 0.014 });
+  addTo(it, new Geo().box(-4.5, -1.9, 0.4, 1.3, 5.05, 5.3), { color: hx("#6a4a30"), outline: 0.014 }); // headboard
+  addTo(it, new Geo().box(-4.4, -2.0, 0.4, 0.6, 3.0, 5.05), { color: hx("#e6dcc4"), outline: 0.01 }); // mattress
+  addTo(it, new Geo().box(-4.2, -2.9, 0.6, 0.78, 4.45, 5.0), { color: hx("#f6f1e4"), outline: 0.01 }); // pillow
+  addTo(it, new Geo().box(-4.42, -1.98, 0.58, 0.7, 2.98, 4.15), { color: hx("#7a4a52"), outline: 0.01 }); // blanket
+  // table + gasera + bowl (screen left of door)
+  addTo(it, new Geo().box(0.6, 2.2, 0.72, 0.78, 3.6, 4.5), { color: hx("#7a5a36"), outline: 0.012 });
+  const tl = new Geo(); for (const x of [0.75, 2.05]) for (const z of [3.75, 4.35]) tl.box(x - 0.04, x + 0.04, 0, 0.72, z - 0.04, z + 0.04);
+  addTo(it, tl, { color: hx("#5a4028"), outline: 0.008 });
+  gasera(it, 1.05, 0.78, 4.1);
+  const bowl = new Geo(); bowl.cyl([1.75, 0.84, 4.05], 0.16, 0.11, "y", 16); addTo(it, bowl, { color: hx("#e8e2d2"), outline: 0.008 });
+  // stool (complete legs) + basket on floor + salakot hanging on wall
+  const st = new Geo(); st.box(0.95, 1.55, 0.44, 0.52, 2.7, 3.25);
+  for (const x of [1.03, 1.47]) for (const z of [2.78, 3.17]) st.box(x - 0.035, x + 0.035, 0, 0.44, z - 0.035, z + 0.035);
+  addTo(it, st, { color: hx("#7a5a36"), outline: 0.01 });
+  const bask = new Geo(); bask.cyl([2.6, 0.26, 2.9], 0.34, 0.52, "y", 14); addTo(it, bask, { color: hx("#c8a45e"), outline: 0.012 });
+  const sal = new Geo(); sal.cone([0.2, 2.35, 5.82], 0.52, 0.04, 0.3, 18); addTo(it, sal, { color: hx("#d8b96e"), outline: 0.012 });
+  SETS.kubo = { items: it, env: envInterior("#ffd9a8", [-0.35, 0.8, 0.45], "#55402e", 0.98) };
+  SETS.kubo.env.shadowCenter = [0, 0.8, 3]; SETS.kubo.env.shadowExtent = 6;
+}
+function buildAlbularyo() { // healer's room: table with candle+tawas bowl+bottles, herbs, banig, stool
+  const it = []; seed(309); kuboRoom(it, "#8f6f48");
+  // low table center-back with ritual items resting on top (y=0.66)
+  addTo(it, new Geo().box(-1.5, 1.5, 0.6, 0.66, 3.7, 4.6), { color: hx("#6a4a30"), outline: 0.012 });
+  const tl = new Geo(); for (const x of [-1.35, 1.35]) for (const z of [3.85, 4.45]) tl.box(x - 0.05, x + 0.05, 0, 0.6, z - 0.05, z + 0.05);
+  addTo(it, tl, { color: hx("#4e3620"), outline: 0.008 });
+  gasera(it, -1.05, 0.66, 4.15);
+  const tawas = new Geo(); tawas.cyl([0.15, 0.72, 4.1], 0.24, 0.12, "y", 18); addTo(it, tawas, { color: hx("#d8d2c0"), outline: 0.01 });
+  const tWater = new Geo(); tWater.cyl([0.15, 0.785, 4.1], 0.21, 0.015, "y", 18); addTo(it, tWater, { color: hx("#7aa8bc"), spec: 1.5, rough: 0.12, noShadow: true });
+  const bots = new Geo(); seed(310);
+  for (let i = 0; i < 6; i++) { const x = 0.75 + (i % 3) * 0.3, z = 3.95 + Math.floor(i / 3) * 0.34; bots.cyl([x, 0.8, z], 0.07, 0.28, "y", 10); bots.cyl([x, 0.98, z], 0.035, 0.1, "y", 8); }
+  addTo(it, bots, { color: hx("#4a6a52"), spec: 1.1, rough: 0.2, outline: 0.008 });
+  const leaves = new Geo(); for (let i = 0; i < 5; i++) leaves.ellip([-0.55 + i * 0.16, 0.72, 4.42], [0.11, 0.05, 0.16], 8);
+  addTo(it, leaves, { color: hx("#3f7a44"), outline: 0.008 });
+  // stools both sides of table (complete)
+  for (const cx of [-0.95, 0.95]) {
+    const st = new Geo(); st.box(cx - 0.3, cx + 0.3, 0.42, 0.5, 2.75, 3.3);
+    for (const x of [cx - 0.23, cx + 0.23]) for (const z of [2.83, 3.22]) st.box(x - 0.035, x + 0.035, 0, 0.42, z - 0.035, z + 0.035);
+    addTo(it, st, { color: hx("#7a5a36"), outline: 0.01 });
+  }
+  // hanging herb bundles + shelf with jars on back wall
+  const herbs = new Geo(); seed(311);
+  for (let i = 0; i < 6; i++) { const x = -1.4 + i * 0.55; herbs.cyl([x, 2.85, 5.8], 0.02, 0.5, "y", 6); herbs.cone([x, 2.15, 5.8], 0.16, 0.05, 0.55, 9); }
+  addTo(it, herbs, { color: hx("#4a7a48"), outline: 0.008 });
+  addTo(it, new Geo().box(1.9, 3.1, 1.85, 1.93, 5.55, 5.92), { color: hx("#6a4a30"), outline: 0.01 });
+  const jars = new Geo(); for (let i = 0; i < 4; i++) jars.cyl([2.1 + i * 0.28, 2.08, 5.74], 0.1, 0.3, "y", 12);
+  addTo(it, jars, { color: hx("#a87f52"), spec: 0.6, outline: 0.008 });
+  SETS.albularyo = { items: it, env: envInterior("#ffcf96", [-0.3, 0.75, 0.5], "#4a3626", 0.95) };
+  SETS.albularyo.env.shadowCenter = [0, 0.8, 3.2]; SETS.albularyo.env.shadowExtent = 6;
+}
+
+function buildPalayanDay() { // same field without moon/stars/fireflies (dawn + tanghali shots)
+  if (!SETS.palayan) buildPalayan();
+  SETS.palayanday = { items: SETS.palayan.items.slice(0, -3), env: SETS.palayan.env };
+}

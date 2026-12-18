@@ -1,0 +1,100 @@
+// ep3 — "Bakit bawal sumipol sa bukid pag gabi" (Totoo Ba Ito? ep.1, Mang Domeng)
+// Captions OFF (Daniel adds his own). Answering whistle = SOUND ONLY, no engkanto body anywhere.
+// Lola line = voice only (no body). Tatay only in childhood flashback with young Domeng.
+const CAST3 = {
+  domeng: { hat: "salakot", hatColor: "#d8b96e", hair: "#2a1e16", coat: "#5d7a52", vest: "#e8e0c8", moustache: true },
+  domengSick: { hat: "bimpo", hair: "#2a1e16", coat: "#5d7a52", vest: "#e8e0c8", moustache: true },
+  young: { hat: "none", hair: "#241a12", coat: "#c86a4a", vest: "#f2e2c8", height: 0.72 },
+  tatay: { hat: "salakot", hatColor: "#c8a45e", hair: "#3a2a1e", coat: "#5a4a6a", vest: "#e2d8c8", moustache: true, height: 1.02 },
+  asawa: { hat: "none", hair: "#2e1c12", hairLong: true, coat: "#b05a6e", skirt: "#7a3a4e", height: 0.95 },
+  albularyo: { hat: "bandana", hatColor: "#c92a2a", hair: "#d8d4dc", beard: true, glasses: true, coat: "#5a3a52", vest: "#e8dcc0", height: 0.92 },
+  kapitbahay: { hat: "flatcap", hatColor: "#6a4a2a", hair: "#2a1e16", coat: "#3a6a8a", vest: "#e8e2d4", height: 0.97 },
+};
+const P = (o) => (t, u) => ({ t, ...o });
+const talkAt = (a, b, o) => (t, u) => ({ t, ...o, talk: t >= a && t <= b });
+// palayan cameras (pilapil top y=0.185, character z~2.6)
+const CAM_F = [[0, 1.72, -3.7], [0.25, 1.62, -2.8], [0, 1.02, 3.1], [0, 1.02, 3.1]];      // wide field
+const CAM_FC = [[-0.85, 1.62, -0.7], [-0.6, 1.54, 0.05], [-0.25, 1.16, 2.6], [-0.25, 1.16, 2.6]]; // close
+const CAM_FW = [[0.9, 1.85, -4.6], [0.6, 1.72, -3.6], [0, 0.95, 4.2], [0, 0.95, 4.2]]; // very wide, empty pilapil
+const CAM_IN = [[0, 1.72, -2.9], [0.2, 1.62, -2.0], [0.3, 1.08, 3.6], [0.3, 1.08, 3.6]]; // kubo interior
+const CAM_INC = [[-0.7, 1.6, -0.9], [-0.45, 1.52, -0.15], [-0.2, 1.12, 3.2], [-0.2, 1.12, 3.2]];
+const BUND = 0.185;
+const NIGHT = { mood: "night", exposure: 1.14 };
+const SHOTS3 = {
+  1: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.6], pose: P({ armL: "down", armR: "down", eyes: "sad", mouth: "flat", look: 0.4 }) }] },
+  2: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 3.4 - u * 0.8], pose: (t, u) => ({ t, walk: u < 0.45 ? 1 : 0, armL: "down", armR: "down", eyes: u < 0.45 ? "half" : "wide", mouth: u < 0.45 ? "whistle" : "o", shiver: u >= 0.45 }) }] },
+  3: { set: "palayanday", mood: "dusk", exposure: 1.02, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.6 - u * 1.9], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "dot", mouth: "smile", prop: "bolo", propHand: "R" }) }] },
+  4: { set: "palayan", mood: "dusk", exposure: 1.0, cam: CAM_F, fov: 52, focusAt: [0, 1.05, 3.0], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [-1.5 + u * 2.6, BUND, 2.7], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "happy", mouth: "whistle", prop: "basket", propHand: "L" }) }] },
+  5: { set: "palayan", mood: "dusk", exposure: 0.92, cam: [[0, 1.7, -1.2], [0.15, 1.6, -0.4], [0.3, 0.95, 4.4], [0.3, 0.95, 4.4]], fov: 52, focusAt: [0.3, 0.95, 4.4], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0.95, 0.02, 4.35], pose: P({ armL: "hold", armR: "hold", eyes: "dot", mouth: "flat", look: -0.5 }) }] },
+  6: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.8 - u * 2.0], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "half", mouth: "flat", look: 0.3 }) }] },
+  7: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 3.6 - u * 1.0], pose: (t, u) => ({ t, walk: 1, armL: "down", armR: "down", eyes: u > 0.5 ? "closed" : "half", mouth: "whistle" }) }] },
+  8: { set: "palayan", ...NIGHT, cam: CAM_FW, fov: 54, focusAt: [0, 1.0, 4.0], aperture: 0.14,
+    cast: [{ who: "domeng", pos: [0.85, BUND, 2.5], pose: P({ armL: "down", armR: "down", eyes: "wide", mouth: "o", look: -0.9, shiver: true }) }] },
+  9: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.6], pose: (t, u) => ({ t, armL: "shrug", armR: "shrug", eyes: u > 0.6 ? "wide" : "dot", mouth: u > 0.6 ? "o" : "flat", look: -0.7 }) }] },
+  10: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.7], pose: (t, u) => ({ t, armL: "down", armR: "point", eyes: "wide", mouth: u > 0.35 && u < 0.8 ? "whistle" : "o", look: -0.8 }) }] },
+  11: { set: "palayan", ...NIGHT, cam: CAM_FW, fov: 54, focusAt: [0, 1.0, 4.0], aperture: 0.14,
+    cast: [{ who: "domeng", pos: [-0.9, BUND, 2.45], pose: P({ armL: "down", armR: "down", eyes: "wide", mouth: "wavy", look: 0.9, shiver: true }) }] },
+  12: { set: "palayan", mood: "dusk", exposure: 1.06, cam: CAM_F, fov: 52, focusAt: [0, 1.05, 2.7], aperture: 0.15,
+    cast: [{ who: "tatay", pos: [0.58, BUND, 2.7], pose: talkAt(2.2, 9.2, { armL: "down", armR: "point", eyes: "sad", mouth: "flat", look: -0.8 }) },
+           { who: "young", pos: [-0.58, BUND, 2.7], pose: P({ armL: "down", armR: "down", eyes: "wide", mouth: "o", look: 0.8 }) }] },
+  13: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [-0.4, 1.05, 3.2], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0.4, BUND, 5.2 - u * 2.4], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "sad", mouth: "frown", look: 0.6 }) }] },
+  14: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.9 - u * 2.6], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "wide", mouth: "wavy", look: 0.5 }) }] },
+  15: { set: "palayan", ...NIGHT, cam: [[2.2, 1.75, -2.2], [1.9, 1.65, -1.4], [2.6, 1.1, 4.6], [2.6, 1.1, 4.6]], fov: 52, focusAt: [2.6, 1.1, 4.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [1.2 + u * 2.6, BUND, 3.4 + u * 1.6], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "sad", mouth: "frown" }) }] },
+  16: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.4 - u * 2.2], pose: P({ walk: 1, armL: "cross", armR: "cross", eyes: "sad", mouth: "flat" }) }] },
+  17: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.2 - u * 1.8], pose: (t, u) => ({ t, walk: u < 0.7 ? 1 : 0, armL: "down", armR: "down", eyes: "wide", mouth: "wavy", shiver: u >= 0.7 }) }] },
+  18: { set: "kubo", exposure: 1.02, cam: [[0.6, 1.8, -5.4], [0.75, 1.7, -4.4], [1.5, 1.08, 4.2], [1.5, 1.08, 4.2]], fov: 56, focusAt: [1.5, 1.1, 4.2], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => u < 0.4 ? [3.35, 0, 4.9] : [3.35 - (u - 0.4) * 1.7, 0, 4.9 - (u - 0.4) * 1.5],
+      pose: (t, u) => ({ t, walk: u >= 0.4 ? 1 : 0, armL: "down", armR: u < 0.4 ? "reach" : "down", eyes: "wide", mouth: "wavy", shiver: true, look: -0.6 }) },
+           { who: "asawa", pos: [0.9, 0, 3.3], pose: P({ armL: "hold", armR: "hold", eyes: "wide", mouth: "o", look: 0.8 }) }] },
+  19: { set: "kubo", exposure: 1.04, cam: [[0, 1.66, -1.7], [0.1, 1.58, -1.0], [0, 1.12, 3.25], [0, 1.12, 3.25]], fov: 50, focusAt: [0, 1.12, 3.25], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0.62, 0, 3.25], pose: talkAt(0.8, 4.6, { armL: "down", armR: "point", eyes: "wide", mouth: "flat", look: -0.8, shiver: true }) },
+           { who: "asawa", pos: [-0.55, 0, 3.25], pose: P({ armL: "hold", armR: "hold", eyes: "sad", mouth: "frown", look: 0.8 }) }] },
+  20: { set: "kubo", exposure: 1.06, cam: [[-0.9, 1.7, -1.6], [-0.7, 1.62, -0.8], [-2.4, 0.95, 4.2], [-2.4, 0.95, 4.2]], fov: 52, focusAt: [-2.6, 0.95, 4.4], aperture: 0.15,
+    cast: [{ who: "domengSick", pos: [-3.25, 0.3, 4.62], pose: P({ sit: true, armL: "down", armR: "down", eyes: "closed", mouth: "wavy" }) },
+           { who: "asawa", pos: [-1.85, 0, 3.55], pose: P({ armL: "hold", armR: "reach", eyes: "sad", mouth: "frown", look: -0.8, prop: "bowl", propHand: "R" }) }] },
+  21: { set: "albularyo", exposure: 1.08, cam: [[0.05, 1.68, -1.95], [0.15, 1.62, -1.3], [0.28, 1.12, 3.95], [0.28, 1.12, 3.95]], fov: 50, focusAt: [-0.4, 1.15, 4.4], aperture: 0.15,
+    cast: [{ who: "albularyo", pos: [-0.72, 0, 4.78], pose: talkAt(1.6, 4.7, { armL: "hold", armR: "point", eyes: "sad", mouth: "flat", look: -0.7 }) },
+           { who: "domengSick", pos: [0.6, 0.04, 2.95], pose: P({ sit: true, armL: "down", armR: "down", eyes: "half", mouth: "wavy", look: 0.7 }) },
+           { who: "asawa", pos: [1.28, 0, 3.5], pose: P({ armL: "hold", armR: "hold", eyes: "sad", mouth: "frown", look: 0.6 }) }] },
+  22: { set: "palayanday", exposure: 0.88, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.6 - u * 2.0], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "dot", mouth: "flat", prop: "bolo", propHand: "R" }) }] },
+  23: { set: "palayanday", mood: "dusk", exposure: 1.04, cam: CAM_F, fov: 52, focusAt: [0, 1.08, 2.7], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0.58, BUND, 2.7], pose: talkAt(0.3, 3.5, { armL: "down", armR: "point", eyes: "sad", mouth: "flat", look: -0.8 }) },
+           { who: "kapitbahay", pos: [-0.58, BUND, 2.7], pose: P({ armL: "down", armR: "down", eyes: "wide", mouth: "o", look: 0.8 }) }] },
+  24: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.8], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 4.7 - u * 2.1], pose: P({ walk: 1, armL: "down", armR: "down", eyes: "sad", mouth: "flat", look: 0.4 }) }] },
+  25: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.6], pose: (t, u) => ({ t, armL: "cross", armR: "cross", eyes: u > 0.55 ? "wide" : "half", mouth: "flat", shiver: u > 0.55 }) }] },
+  26: { set: "palayan", ...NIGHT, cam: CAM_FW, fov: 54, focusAt: [0, 0.95, 4.2], aperture: 0.14,
+    cast: [{ who: "domeng", pos: [0, BUND, 4.3], pose: P({ armL: "down", armR: "down", eyes: "dot", mouth: "flat", look: 0.3 }) }] },
+  27: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.7], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.7], pose: (t, u) => ({ t, armL: "down", armR: "down", eyes: u > 0.45 ? "wide" : "half", mouth: u > 0.45 ? "o" : "whistle", shiver: u > 0.7 }) }] },
+  28: { set: "palayan", ...NIGHT, cam: CAM_FW, fov: 54, focusAt: [0, 1.0, 4.0], aperture: 0.14,
+    cast: [{ who: "domeng", pos: [0.9, BUND, 2.5], pose: P({ armL: "down", armR: "down", eyes: "wide", mouth: "wavy", look: -0.9, shiver: true }) }] },
+  29: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: (u) => [0, BUND, 3.3 - u * 0.7], pose: (t, u) => ({ t, walk: u < 0.4 ? 1 : 0, armL: "down", armR: "down", eyes: "wide", mouth: "o", shiver: u >= 0.4 }) }] },
+  30: { set: "palayan", ...NIGHT, cam: CAM_FC, fov: 50, focusAt: [0, 1.15, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.6], pose: P({ armL: "down", armR: "point", eyes: "sad", mouth: "flat", look: 0 }) }] },
+  31: { set: "palayan", ...NIGHT, cam: CAM_F, fov: 52, focusAt: [0, 1.1, 2.6], aperture: 0.15,
+    cast: [{ who: "domeng", pos: [0, BUND, 2.6], pose: (t, u) => ({ t, armL: "down", armR: u > 0.4 ? "wave" : "point", eyes: "dot", mouth: "smile", look: 0 }) }] },
+};
+window.EP = {
+  sets: ["palayan", "palayanday", "kubo", "albularyo"],
+  cast: CAST3,
+  shots: SHOTS3,
+  style: { captions: false, sat: 1.03, bloom: 0.26, vig: 0.36, grain: 0, trans: "dissolve", transFrames: 6 },
+};
