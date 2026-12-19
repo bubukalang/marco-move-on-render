@@ -4137,7 +4137,7 @@ function buildRealPalengke() { // palengke: stalls, awnings, gulay/prutas/isda, 
 // Visual safety: vendor/kaldero/itlog/closed buckets/stall/adult customers only.
 function eggPile(it, cx, cy, cz, s, n = 14, cracked = false, sd = 3101) {
   seed(sd);
-  const cols = ["#f2e3c2", "#e8d3a8", "#d9b98a", "#f6ecd4"];
+  const cols = ["#f8ecd0", "#f2e0b8", "#e8cc9c", "#fdf6e0"];
   for (let i = 0; i < n; i++) {
     const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.62;
     const ex = cx + (Math.cos(a) * rr) * s, ez = cz + (Math.sin(a) * rr * 0.8) * s;
@@ -4145,8 +4145,8 @@ function eggPile(it, cx, cy, cz, s, n = 14, cracked = false, sd = 3101) {
     const g = new Geo(); g.ellip([ex, ey, ez], [0.105 * s, 0.135 * s, 0.105 * s], 14);
     addTo(it, g, { color: hx(cols[i % 4]), spec: 0.55, rough: 0.4, outline: 0.007 });
     if (cracked) { const cr = new Geo();
-      cr.box(ex - 0.09 * s, ex + 0.09 * s, ey + 0.02 * s, ey + 0.045 * s, ez - 0.115 * s, ez - 0.1 * s);
-      cr.box(ex - 0.02 * s, ex + 0.005 * s, ey - 0.06 * s, ey + 0.05 * s, ez - 0.115 * s, ez - 0.1 * s);
+      cr.box(ex - 0.07 * s, ex + 0.07 * s, ey + 0.025 * s, ey + 0.038 * s, ez - 0.112 * s, ez - 0.102 * s);
+      cr.box(ex - 0.008 * s, ex + 0.004 * s, ey - 0.03 * s, ey + 0.04 * s, ez - 0.112 * s, ez - 0.102 * s);
       addTo(it, cr, { color: hx("#6a5138"), outline: 0 }); }
   }
 }
@@ -4200,7 +4200,7 @@ function dongyangRow(it, frontZ = 9.5) {
   buildingRow(it, frontZ, 0.92, [
     { x: 3.55, w: 3.5, h: 3.9, col: "#f2d8b8", sign: ["DONGYANG", ["TONGZI DAN", 0.62]], signBg: "#8a2e2a", signFg: "#fff4dc", awn: ["#c83a3a", "#f4ecd8"], kind: "tindahan" },
     { x: 0, w: 3.3, h: 4.6, col: "#cfe0dc", sign: ["ITLOG", ["SARIWA ARAW-ARAW", 0.58]], signBg: "#7a4a1e", signFg: "#fff4dc", awn: ["#e8872a", "#f4ecd8"], kind: "tindahan" },
-    { x: -3.55, w: 3.5, h: 4.0, col: "#e8dcc8", sign: ["TSAA", ["MAIN IT NA TSAA", 0.58]], signBg: "#2f5c4a", signFg: "#fff4dc", awn: ["#2a9a6a", "#f4ecd8"], kind: "botika" },
+    { x: -3.55, w: 3.5, h: 4.0, col: "#e8dcc8", sign: ["TSAA", ["MAINIT NA TSAA", 0.58]], signBg: "#2f5c4a", signFg: "#fff4dc", awn: ["#2a9a6a", "#f4ecd8"], kind: "botika" },
   ]);
 }
 function itlogStall(it, cx, cz, dyn, cracked = false) {

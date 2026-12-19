@@ -352,6 +352,22 @@ function drawProp(g, p, x, y, t, side = 1) {
         g.fillStyle = "#a87f52"; g.beginPath(); g.ellipse(x - 104 * side, y + 132, 34, 20, -0.6 * side, 0, Math.PI * 2); g.fill(); g.stroke();
         g.fillStyle = "#5a3a22"; g.beginPath(); g.ellipse(x - 104 * side, y + 128, 24, 12, -0.6 * side, 0, Math.PI * 2); g.fill();
     }
+    else if (p === "egg") { // nilagang itlog, hawak sa kamay (ep5)
+        g.fillStyle = "#f2e3c2"; g.beginPath();
+        g.ellipse(x, y - 34, 34, 44, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = "rgba(106,81,56,0.8)"; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(x - 30, y - 40); g.lineTo(x - 10, y - 30); g.lineTo(x + 8, y - 44); g.lineTo(x + 28, y - 32); g.stroke();
+        g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.ellipse(x - 12, y - 56, 9, 14, -0.4, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = INK;
+    }
+    else if (p === "eggbag") { // supot ng itlog (ep5 maramihan)
+        g.fillStyle = "#e8dcc0"; g.beginPath();
+        g.moveTo(x - 46, y - 26); g.quadraticCurveTo(x - 62, y + 60, x - 36, y + 104);
+        g.quadraticCurveTo(x, y + 122, x + 36, y + 104); g.quadraticCurveTo(x + 62, y + 60, x + 46, y - 26);
+        g.closePath(); g.fill(); g.stroke();
+        for (const [ex2, ey2] of [[-26, -34], [2, -44], [28, -32], [-12, -20], [16, -18]]) {
+            g.fillStyle = "#f2e3c2"; g.beginPath(); g.ellipse(x + ex2, y + ey2, 17, 22, 0.3, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    }
     else if (p === "beansack") { // small sack of coffee beans (ep4)
         g.fillStyle = "#b8a27a"; g.beginPath();
         g.moveTo(x - 40, y - 30); g.quadraticCurveTo(x - 62, y + 50, x - 38, y + 96);
