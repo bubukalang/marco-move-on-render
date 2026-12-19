@@ -1146,7 +1146,7 @@ function buildPalayan() { // rice field: pilapil bund down the middle, paddies, 
   // fireflies low over the palay (small emissive dots; subtle by day, glow at night)
   const ff = new Geo(); seed(306);
   for (let i = 0; i < 42; i++) { const x = (rnd() - 0.5) * 15; if (Math.abs(x) < 0.8) continue; ff.sphere([x, 0.45 + rnd() * 0.9, 1 + rnd() * 13], 0.035, 6); }
-  addTo(it, ff, { color: [1, 0.9, 0.55], em: lin("#ffd76a", 2.2), noShadow: true });
+  addTo(it, ff, { color: [1, 0.9, 0.55], em: lin("#ffd76a", 1.5), noShadow: true });
   SETS.palayan = { items: it, env: envOutdoor("#fff0dc", 0.98) };
   SETS.palayan.env.shadowCenter = [0, 0, 4]; SETS.palayan.env.shadowExtent = 16;
 }
@@ -1233,4 +1233,649 @@ function buildAlbularyo() { // healer's room: table with candle+tawas bowl+bottl
 function buildPalayanDay() { // same field without moon/stars/fireflies (dawn + tanghali shots)
   if (!SETS.palayan) buildPalayan();
   SETS.palayanday = { items: SETS.palayan.items.slice(0, -3), env: SETS.palayan.env };
+}
+
+// ---------------- ep4 sets: kape alamid (Totoo Ba Ito?) ----------------
+// Ground layers y-offset (no coplanar tops). +x = screen left, camera at -z.
+function coffeeBush(leaf, cherry, trunk, x, z, s, leafHi, cherryHi) {
+  trunk.cyl([x, 0.42 * s, z], 0.07 * s, 0.85 * s, "y", 10);
+  trunk.cyl([x - 0.22 * s, 0.62 * s, z], 0.04 * s, 0.55 * s, "x", 8);
+  trunk.cyl([x + 0.22 * s, 0.68 * s, z], 0.04 * s, 0.55 * s, "x", 8);
+  for (const [dx, dy, dz, r] of [[0, 1.05, 0, 0.62], [-0.45, 0.82, 0.1, 0.45], [0.45, 0.85, -0.05, 0.48], [0, 1.38, 0.05, 0.44], [-0.28, 1.22, -0.18, 0.38], [0.3, 1.18, -0.15, 0.4], [0, 0.78, -0.3, 0.42]])
+    leaf.ellip([x + dx * s, dy * s, z + dz * s], [r * s, r * 0.82 * s, r * 0.9 * s], 10);
+  if (leafHi) for (const [dx, dy, dz, r] of [[-0.2, 1.32, -0.34, 0.3], [0.26, 1.05, -0.42, 0.27], [-0.48, 0.95, -0.3, 0.24], [0.05, 1.55, -0.2, 0.26]])
+    leafHi.ellip([x + dx * s, dy * s, z + dz * s], [r * s, r * 0.62 * s, r * 0.55 * s], 9);
+  seed(400 + Math.round((x + 9) * 13 + z * 7));
+  for (let i = 0; i < 38; i++) {
+    const a = rnd() * Math.PI * 2, rr = 0.3 + rnd() * 0.48;
+    const cx = x + Math.cos(a) * rr * s, cy = (0.66 + rnd() * 0.92) * s, cz = z - Math.abs(Math.sin(a)) * rr * s - 0.2 * s;
+    cherry.sphere([cx, cy, cz], (0.045 + rnd() * 0.025) * s, 7);
+    if (cherryHi && i % 3 === 0) cherryHi.sphere([cx - 0.02 * s, cy + 0.025 * s, cz - 0.035 * s], 0.016 * s, 6);
+  }
+}
+// ep4 beautify helpers (only used by ep4 sets)
+function grassTufts(it, sd, n, x0, x1, z0, z1, col = "#3e7a3c", avoidC = 1.05) {
+  const g1 = new Geo(), g2 = new Geo(); seed(sd);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+    if (Math.abs(x) < avoidC && z < 6) continue;
+    const h = 0.14 + rnd() * 0.2, geo = i % 2 ? g1 : g2;
+    geo.cone([x, 0.01, z], 0.05 + rnd() * 0.04, 0.008, h, 7);
+    geo.cone([x + 0.07, 0.01, z + 0.04], 0.04, 0.006, h * 0.75, 7);
+  }
+  addTo(it, g1, { color: hx(col), outline: 0.004 });
+  addTo(it, g2, { color: hx("#57a04c"), outline: 0.004 });
+}
+function flowers(it, sd, n, x0, x1, z0, z1) {
+  const stem = new Geo(), petal = new Geo(), core = new Geo(); seed(sd);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+    if (Math.abs(x) < 1.0 && z < 6) continue;
+    const h = 0.18 + rnd() * 0.16;
+    stem.cyl([x, h / 2, z], 0.012, h, "y", 6);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; petal.sphere([x + Math.cos(a) * 0.045, h + 0.02, z + Math.sin(a) * 0.045], 0.035, 7); }
+    core.sphere([x, h + 0.045, z], 0.028, 7);
+  }
+  addTo(it, stem, { color: hx("#3e7a3c"), outline: 0.003 });
+  addTo(it, petal, { color: hx("#f2e6f0"), outline: 0.003 });
+  addTo(it, core, { color: hx("#f2c94c"), em: lin("#f2c94c", 0.25), outline: 0.003 });
+}
+function clouds(it, sd, n, y, z, col = "#ffffff", emK = 0.35) {
+  const c = new Geo(); seed(sd);
+  for (let i = 0; i < n; i++) {
+    const x = -20 + rnd() * 40, cy = y + rnd() * 3.5, s = 1.6 + rnd() * 2.2;
+    c.ellip([x, cy, z + rnd() * 6], [s, s * 0.34, s * 0.4], 14);
+    c.ellip([x + s * 0.55, cy + s * 0.14, z + rnd() * 6], [s * 0.62, s * 0.3, s * 0.36], 12);
+    c.ellip([x - s * 0.55, cy + s * 0.08, z + rnd() * 6], [s * 0.55, s * 0.26, s * 0.34], 12);
+  }
+  addTo(it, c, { color: hx(col), em: lin(col, emK), noShadow: true });
+}
+function fgLeaves(it, col = "#234d2e") { // soft foreground framing, low corners only (never covers faces)
+  const f = new Geo();
+  for (const sx of [-1, 1]) {
+    f.ellip([sx * 2.35, -0.12, 0.35], [0.85, 0.5, 0.5], 12);
+    f.ellip([sx * 2.7, 0.28, 0.7], [0.6, 0.42, 0.45], 12);
+    f.ellip([sx * 2.05, -0.3, 0.1], [0.6, 0.38, 0.4], 12);
+  }
+  addTo(it, f, { color: hx(col), outline: 0.012 });
+}
+function steamWisps(it, x, y, z, n = 4, s = 1) {
+  const st = new Geo(); seed(499);
+  for (let i = 0; i < n; i++) st.ellip([x + Math.sin(i * 1.7) * 0.05 * s, y + i * 0.13 * s, z], [(0.045 + i * 0.016) * s, 0.07 * s, 0.04 * s], 10);
+  addTo(it, st, { color: [0.97, 0.97, 1], em: lin("#ffffff", 0.5), noShadow: true });
+}
+
+// ---- ep4 v3 "Mga Lugar" reference helpers (ep4 sets only; characters untouched) ----
+function capizTex() { return ctex(512, 512, (g) => {
+  const gr = g.createLinearGradient(0,0,0,512); gr.addColorStop(0,"#fff3d0"); gr.addColorStop(1,"#f2dcae");
+  g.fillStyle = gr; g.fillRect(0,0,512,512); seed(601); speckle(g,512,512,1800,0.05);
+  g.strokeStyle = "#6a4a2a"; g.lineWidth = 10; g.strokeRect(5,5,502,502); g.lineWidth = 5;
+  for (let i=1;i<6;i++){ g.beginPath(); g.moveTo(i*512/6,0); g.lineTo(i*512/6,512); g.stroke(); g.beginPath(); g.moveTo(0,i*512/6); g.lineTo(512,i*512/6); g.stroke(); }
+}, false); }
+function banigTex() { return ctex(512, 512, (g) => {
+  g.fillStyle = "#e8dcc0"; g.fillRect(0,0,512,512);
+  const cols = ["#c83a3a","#2a7a6a","#e8a83a","#3a5a9a","#8a4a7a"];
+  for (let y=0;y<8;y++) for (let x=0;x<8;x++){ g.fillStyle = cols[(x+y)%5]; g.save(); g.translate(x*64+32,y*64+32); g.rotate(Math.PI/4); g.fillRect(-19,-19,38,38); g.restore(); }
+  seed(602); speckle(g,512,512,2600,0.07);
+}); }
+function thatchTex() { return ctex(512, 512, (g) => {
+  g.fillStyle = "#a8834e"; g.fillRect(0,0,512,512); seed(603);
+  for (let i=0;i<2600;i++){ g.strokeStyle = rnd()<0.5?"rgba(90,64,30,0.5)":"rgba(232,204,140,0.55)"; g.lineWidth=2; const x=rnd()*512,y=rnd()*512; g.beginPath(); g.moveTo(x,y); g.lineTo(x+(rnd()-0.5)*10,y+18+rnd()*26); g.stroke(); }
+  for (let y=0;y<512;y+=64){ g.fillStyle="rgba(70,48,20,0.35)"; g.fillRect(0,y,512,5); }
+}); }
+function bambooTex() { return ctex(512, 512, (g) => {
+  g.fillStyle = "#c8a868"; g.fillRect(0,0,512,512); seed(604);
+  for (let x=0;x<512;x+=64){ g.fillStyle = x%128?"#b89858":"#d4b878"; g.fillRect(x,0,64,512); g.fillStyle="rgba(90,64,30,0.6)"; g.fillRect(x,0,4,512);
+    for (let y=40;y<512;y+=128){ g.fillStyle="rgba(90,64,30,0.45)"; g.fillRect(x,y,64,6); } }
+  speckle(g,512,512,2200,0.08);
+}); }
+function palmTree(it, x, z, s, dark) {
+  const trunk = new Geo(), frond = new Geo(), frondHi = new Geo(), coco = new Geo();
+  let px = x, py = 0;
+  for (let i=0;i<6;i++){ const nx = px + 0.09*s, ny = py + 0.62*s; trunk.cyl([(px+nx)/2,(py+ny)/2,z], (0.13-0.012*i)*s, 0.68*s, "y", 9); px=nx; py=ny; }
+  for (let k=0;k<9;k++){ const a = k/9*Math.PI*2 + 0.3, dx=Math.cos(a), dz=Math.sin(a)*0.55;
+    for (let j=1;j<=4;j++){ const t=j/4, fx=px+dx*1.8*s*t, fy=py+ (0.38*t-1.25*t*t)*s, fz=z+dz*1.8*s*t;
+      (j%2?frond:frondHi).ellip([fx,fy,fz],[(0.72-0.11*j)*s,0.045*s,0.16*s],7); } }
+  for (let i=0;i<5;i++) coco.sphere([px+(i%3-1)*0.17*s, py-0.14*s-(i>2?0.16*s:0), z+((i*7)%3-1)*0.14*s], 0.13*s, 10);
+  addTo(it, trunk, { color: hx(dark?"#4a3a2c":"#7a5c3e"), outline: 0.012 });
+  addTo(it, frond, { color: hx(dark?"#1e4a30":"#2e7a44"), outline: 0.01 });
+  addTo(it, frondHi, { color: hx(dark?"#2a5c3a":"#46a058"), outline: 0.008 });
+  addTo(it, coco, { color: hx("#6a8a3a"), outline: 0.008 });
+}
+function bananaPlant(it, x, z, s) {
+  const trunk = new Geo(), leaf = new Geo(), leafHi = new Geo();
+  trunk.cyl([x,0.8*s,z],0.13*s,1.6*s,"y",9);
+  for (let k=0;k<7;k++){ const a=k/7*Math.PI*2+0.5, dx=Math.cos(a), dz=Math.sin(a)*0.5;
+    for (let j=1;j<=3;j++){ const t=j/3; (j%2?leaf:leafHi).ellip([x+dx*1.05*s*t, (1.6+0.5*t-0.55*t*t)*s, z+dz*1.05*s*t],[(0.55-0.09*j)*s,0.06*s,0.24*s],7); } }
+  addTo(it, trunk, { color: hx("#7a9a52"), outline: 0.01 });
+  addTo(it, leaf, { color: hx("#35924c"), outline: 0.009 });
+  addTo(it, leafHi, { color: hx("#57b868"), outline: 0.007 });
+}
+function bunting(it, x0, x1, y, z, sag = 0.5, n = 14) {
+  const cols = ["#e83a3a","#f2a81e","#2a9a6a","#2a6ac8","#f4ecd8","#e87ab8"];
+  const geos = cols.map(()=>new Geo()); const line = new Geo(); seed(605);
+  let prev = null;
+  for (let i=0;i<=n;i++){ const t=i/n, x=lerp(x0,x1,t), yy=y-Math.sin(t*Math.PI)*sag;
+    if (prev) line.box(Math.min(prev[0],x),Math.max(prev[0],x),Math.min(prev[1],yy),Math.max(prev[1],yy)+0.018,z-0.012,z+0.012);
+    prev=[x,yy];
+    if (i<n){ const t2=(i+1)/n, x2=lerp(x0,x1,t2), y2=y-Math.sin(t2*Math.PI)*sag, mx=(x+x2)/2, my=(yy+y2)/2;
+      geos[i%6].quad([x,yy,z],[x2,y2,z],[mx,my-0.34,z],[mx,my-0.34,z],[[0,0],[1,0],[0.5,1],[0.5,1]]); } }
+  addTo(it, line, { color: [0.16,0.13,0.11], noShadow: true });
+  geos.forEach((g,i)=>addTo(it,g,{ color: hx(cols[i]), outline: 0.005, noShadow: true }));
+}
+function kuboHouse(it, x, z, s) { // bahay kubo backdrop: stilts, bamboo walls, capiz window, thatch roof
+  const stilt = new Geo();
+  for (const dx of [-1.15,0,1.15]) for (const dz of [-0.7,0.7]) stilt.cyl([x+dx*s,0.45*s,z+dz*s],0.09*s,0.95*s,"y",8);
+  addTo(it, stilt, { color: hx("#6a4a2e"), outline: 0.01 });
+  addTo(it, new Geo().box(x-1.45*s,x+1.45*s,0.9*s,2.55*s,z-0.95*s,z+0.95*s,1.1), { tex: bambooTex(), color: [1,1,1], outline: 0.016 });
+  addTo(it, new Geo().box(x-1.55*s,x+1.55*s,0.82*s,0.94*s,z-1.05*s,z+1.05*s,1.2), { tex: woodTex("#8a6238","#3d2812",6), color: [1,1,1], outline: 0.012 });
+  const roof = new Geo(); roof.hexa([[x-1.85*s,2.5*s,z+1.3*s],[x+1.85*s,2.5*s,z+1.3*s],[x+1.85*s,2.5*s,z-1.3*s],[x-1.85*s,2.5*s,z-1.3*s],
+    [x-0.25*s,3.75*s,z+1.3*s],[x+0.25*s,3.75*s,z+1.3*s],[x+0.25*s,3.75*s,z-1.3*s],[x-0.25*s,3.75*s,z-1.3*s]],1.0);
+  addTo(it, roof, { tex: thatchTex(), color: [1,1,1], outline: 0.018 });
+  // capiz window + door on camera face (z- side)
+  addTo(it, picQuad(x-0.72*s,1.85*s,z-0.97*s,0.95*s,0.95*s), { tex: capizTex(), color:[1,1,1], em: lin("#ffe9b8",0.35), mode:2, toonLight:0, noShadow:true });
+  const wf = new Geo(); wf.box(x-1.24*s,x-0.2*s,1.33*s,1.4*s,z-1.0*s,z-0.94*s); wf.box(x-1.24*s,x-0.2*s,2.3*s,2.37*s,z-1.0*s,z-0.94*s);
+  wf.box(x-1.24*s,x-1.17*s,1.33*s,2.37*s,z-1.0*s,z-0.94*s); wf.box(x-0.27*s,x-0.2*s,1.33*s,2.37*s,z-1.0*s,z-0.94*s);
+  addTo(it, wf, { color: hx("#5a3c20"), outline: 0.01 });
+  addTo(it, new Geo().box(x+0.38*s,x+1.12*s,0.94*s,2.42*s,z-1.0*s,z-0.92*s,0.9), { tex: woodTex("#7a5230","#33200e",5,true), color:[1,1,1], outline:0.012 });
+  const knob = new Geo(); knob.sphere([x+0.5*s,1.65*s,z-1.04*s],0.055*s,10); addTo(it,knob,{color:hx("#e8c87a"),spec:1.2,outline:0.005});
+  const steps = new Geo(); for (let i=0;i<4;i++) steps.box(x+0.4*s,x+1.1*s,(0.68-i*0.22)*s,(0.76-i*0.22)*s,z-(1.25+i*0.3)*s,z-(1.0+i*0.3)*s);
+  addTo(it, steps, { color: hx("#8a683e"), outline: 0.01 });
+  const pots = new Geo(), potLeaf = new Geo();
+  for (const dx of [-1.7,1.75]){ pots.cyl([x+dx*s,0.24*s,z-1.15*s],0.26*s,0.48*s,"y",12);
+    potLeaf.ellip([x+dx*s,0.72*s,z-1.15*s],[0.36*s,0.3*s,0.32*s],10); potLeaf.ellip([x+(dx-0.2)*s,0.6*s,z-1.2*s],[0.24*s,0.2*s,0.2*s],9); }
+  addTo(it, pots, { color: hx("#a85a3a"), outline: 0.01 });
+  addTo(it, potLeaf, { color: hx("#35924c"), outline: 0.008 });
+}
+function chicken(it, x, z, s, flip) {
+  const body = new Geo(), tail = new Geo(), comb = new Geo(), beak = new Geo(), legs = new Geo();
+  body.ellip([x,0.3*s,z],[0.3*s,0.24*s,0.22*s],14); body.sphere([x+flip*0.3*s,0.52*s,z],0.15*s,12);
+  tail.ellip([x-flip*0.32*s,0.5*s,z],[0.16*s,0.26*s,0.08*s],10);
+  comb.sphere([x+flip*0.3*s,0.68*s,z],0.07*s,9); comb.sphere([x+flip*0.38*s,0.64*s,z],0.055*s,9);
+  beak.cone([x+flip*0.44*s,0.46*s,z],0.05*s,0.01,0.12*s,8);
+  legs.cyl([x-0.08*s,0.09*s,z],0.018*s,0.18*s,"y",6); legs.cyl([x+0.1*s,0.09*s,z],0.018*s,0.18*s,"y",6);
+  addTo(it, body, { color: hx("#f6f2e8"), outline: 0.008 });
+  addTo(it, tail, { color: hx("#e8e0cc"), outline: 0.007 });
+  addTo(it, comb, { color: hx("#d83a3a"), outline: 0.005 });
+  addTo(it, beak, { color: hx("#f2a81e"), outline: 0.004 });
+  addTo(it, legs, { color: hx("#e8a83a"), outline: 0.004 });
+}
+function richSky(env) { env.skyTop = lin("#477fc6"); env.skyMid = lin("#84b4e6"); env.skyHor = lin("#eef0d8"); env.fog = lin("#c8dcf0",1); env.fogD = 0.0032; return env; }
+
+function grassTex(base, blade, sd) {
+  return ctex(1024, 1024, (g) => {
+    g.fillStyle = base; g.fillRect(0, 0, 1024, 1024); seed(sd);
+    for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${30 + rnd() * 50},${90 + rnd() * 70},${35 + rnd() * 40},0.24)`; g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 30 + rnd() * 110, 16 + rnd() * 50, rnd() * 3, 0, 7); g.fill(); }
+    g.strokeStyle = blade; g.lineWidth = 2.4;
+    for (let i = 0; i < 11000; i++) { const x = rnd() * 1024, y = rnd() * 1024, h = 8 + rnd() * 20; g.globalAlpha = 0.25 + rnd() * 0.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (rnd() - 0.5) * 7, y - h * 0.6, x + (rnd() - 0.5) * 11, y - h); g.stroke(); }
+    g.globalAlpha = 1; for (let i=0;i<260;i++){ g.fillStyle = rnd()<0.5?'rgba(240,230,180,0.5)':'rgba(120,90,50,0.45)'; g.beginPath(); g.ellipse(rnd()*1024,rnd()*1024,2+rnd()*5,1.5+rnd()*3,rnd()*3,0,7); g.fill(); } speckle(g, 1024, 1024, 7000, 0.12);
+  });
+}
+function dirtTex(base, sd) {
+  return ctex(1024, 1024, (g) => {
+    g.fillStyle = base; g.fillRect(0, 0, 1024, 1024); seed(sd);
+    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${110 + rnd() * 70},${80 + rnd() * 45},${45 + rnd() * 30},0.22)`; g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 26 + rnd() * 90, 14 + rnd() * 42, rnd() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 2100; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(220,200,170,0.55)" : "rgba(90,65,40,0.55)"; g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 2 + rnd() * 7, 1.5 + rnd() * 4, rnd() * 3, 0, 7); g.fill(); }
+    speckle(g, 1024, 1024, 7000, 0.14);
+  });
+}
+function droppings(it, x, z, s = 1) { // cartoonish pile with pale coffee beans on top
+  const pile = new Geo(), beans = new Geo();
+  pile.ellip([x, 0.1 * s, z], [0.42 * s, 0.17 * s, 0.34 * s], 12);
+  pile.ellip([x - 0.3 * s, 0.07 * s, z + 0.14 * s], [0.26 * s, 0.12 * s, 0.22 * s], 10);
+  pile.ellip([x + 0.32 * s, 0.06 * s, z + 0.1 * s], [0.24 * s, 0.11 * s, 0.2 * s], 10);
+  pile.cone([x + 0.05 * s, 0.16 * s, z - 0.04 * s], 0.2 * s, 0.05 * s, 0.24 * s, 12);
+  addTo(it, pile, { color: hx("#6e4a2a"), outline: 0.01 });
+  seed(431);
+  for (let i = 0; i < 30; i++) beans.ellip([x + (rnd() - 0.5) * 0.62 * s, (0.19 + rnd() * 0.12) * s, z + (rnd() - 0.5) * 0.4 * s], [0.042 * s, 0.03 * s, 0.036 * s], 8);
+  addTo(it, beans, { color: hx("#c9a86a"), outline: 0.005 });
+}
+function beanDisc(it, x, y, z, r, col = "#7a5230") {
+  const d = new Geo(); d.cyl([x, y, z], r, 0.035, "y", 24); addTo(it, d, { color: hx(col), outline: 0.006 });
+  const b = new Geo(); seed(433);
+  for (let i = 0; i < 110; i++) { const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * r * 0.9; b.ellip([x + Math.cos(a) * rr, y + 0.028 + rnd() * 0.02, z + Math.sin(a) * rr], [0.04, 0.026, 0.033], 8); }
+  addTo(it, b, { color: hx("#8a5f36"), outline: 0.004 });
+}
+function buildCoffee(night) {
+  const it = []; seed(night ? 401 : 402);
+  TX.coffeeG = grassTex("#557a44", "#74b45e", 407);
+  TX.dirtP = dirtTex("#7a5c3a", 408);
+  addTo(it, new Geo().box(-24, 24, -0.06, -0.02, -8, 42, 5), { tex: TX.coffeeG, color: [0.9, 0.98, 0.9] });
+  const path = new Geo(); path.quad([0.85, 0.015, -8], [-0.85, 0.015, -8], [-0.85, 0.015, 30], [0.85, 0.015, 30], [[0, 0], [1, 0], [1, 16], [0, 16]]);
+  addTo(it, path, { tex: TX.dirtP, color: [1, 1, 1], outline: 0.006 });
+  const leaf = new Geo(), cherry = new Geo(), trunk = new Geo(), leafHi = new Geo(), cherryHi = new Geo();
+  for (const z of [0.6, 2.6, 4.8, 7.2, 10, 13.5, 17.5]) for (const x of [-7.2, -5.4, -3.4, -1.85, 1.85, 3.4, 5.4, 7.2]) {
+    if (z < 3 && Math.abs(x) < 2.2) continue;
+    coffeeBush(leaf, cherry, trunk, x + ((z * 7 + x * 3) % 0.4), z, 0.95 + (z > 8 ? 0.35 : 0), leafHi, cherryHi);
+  }
+  addTo(it, trunk, { color: hx("#5a4030"), outline: 0.01 });
+  addTo(it, leaf, { color: hx("#2f6238"), outline: 0.012 });
+  addTo(it, leafHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, cherry, { color: hx("#c92a2a"), spec: 0.9, rough: 0.25, outline: 0.004 });
+  addTo(it, cherryHi, { color: [1, 0.92, 0.88], em: lin("#fff2e0", 0.7), noShadow: true });
+  grassTufts(it, night ? 413 : 414, 95, -7.5, 7.5, 0.2, 13);
+  if (!night) flowers(it, 415, 42, -6.5, 6.5, 0.4, 11);
+  const pathStones = new Geo(); seed(416);
+  for (let i = 0; i < 26; i++) { const sx = i % 2 ? 1 : -1; pathStones.ellip([sx * (1.0 + rnd() * 0.16), 0.03, 0.3 + i * 0.55], [0.11 + rnd() * 0.06, 0.045, 0.09], 9); }
+  addTo(it, pathStones, { color: hx("#8a7a68"), outline: 0.007 });
+  fgLeaves(it, night ? "#1c3d2a" : "#234d2e");
+  palmTree(it, -3.9, 10.5, 1.05, night); palmTree(it, 4.1, 11.5, 1.15, night); palmTree(it, -6.4, 16, 1.35, night); palmTree(it, 6.8, 18, 1.45, night);
+  bananaPlant(it, -3.1, 8.6, 0.95); bananaPlant(it, 3.3, 9.8, 1.05);
+  if (!night) { kuboHouse(it, -4.35, 13.5, 1.12); bunting(it, -3.4, 3.4, 3.55, 8.2, 0.55, 16); }
+  const hills = new Geo(); hills.cone([-15, -0.1, 40], 13, 0.5, 7, 14); hills.cone([14, -0.1, 42], 15, 0.5, 8, 14); hills.cone([0, -0.1, 46], 17, 0.5, 9.5, 16);
+  addTo(it, hills, { color: hx(night ? "#2c4a44" : "#4c7a58"), outline: 0.02 });
+  if (night) {
+    const halo = new Geo(); halo.sphere([-7.5, 10.5, 41.5], 2.25, 22);
+    addTo(it, halo, { color: [0.75, 0.8, 1], em: lin("#aebfff", 0.32), noShadow: true });
+    const moon = new Geo(); moon.sphere([-7.5, 10.5, 40], 1.6, 28);
+    addTo(it, moon, { color: [0.96, 0.95, 0.88], em: lin("#f2ecd8", 1.7), noShadow: true });
+    const craters = new Geo();
+    for (const [cx, cy, r] of [[-8.0, 10.9, 0.3], [-7.1, 10.1, 0.24], [-7.7, 9.9, 0.18]]) craters.sphere([cx, cy, 38.55], r, 12);
+    addTo(it, craters, { color: hx("#d8d2bc"), em: lin("#cfc8ae", 0.8), noShadow: true });
+    clouds(it, 409, 5, 11.5, 42, "#8a90c8", 0.22);
+    const stars = new Geo(); seed(405);
+    for (let i = 0; i < 160; i++) stars.sphere([-24 + rnd() * 48, 5.5 + rnd() * 14, 38 + rnd() * 6], 0.045 + rnd() * 0.09, 6);
+    addTo(it, stars, { color: [1, 1, 1], em: lin("#dfe8ff", 1.1), noShadow: true });
+    const ff = new Geo(); seed(406);
+    for (let i = 0; i < 64; i++) { const x = (rnd() - 0.5) * 13; if (Math.abs(x) < 0.85) continue; ff.sphere([x, 0.35 + rnd() * 1.5, 0.3 + rnd() * 11], 0.018 + rnd() * 0.02, 7); }
+    addTo(it, ff, { color: [1, 0.9, 0.55], em: lin("#ffd76a", 1.5), noShadow: true });
+  } else {
+    const halo = new Geo(); halo.sphere([8.5, 10, 41.5], 3.1, 22);
+    addTo(it, halo, { color: [1, 0.88, 0.6], em: lin("#ffdf9a", 0.8), noShadow: true });
+    const sun = new Geo(); sun.sphere([8.5, 10, 40], 1.9, 28);
+    addTo(it, sun, { color: [1, 0.9, 0.6], em: lin("#ffd76a", 2.2), noShadow: true });
+    clouds(it, 410, 7, 10.5, 40, "#ffffff", 0.5);
+  }
+  const key = night ? "coffeenight" : "coffeeday";
+  SETS[key] = { items: it, env: night ? envOutdoor("#cdd8ff", 0.9) : richSky(envOutdoor("#fff0dc", 1.0)) };
+  SETS[key].env.shadowCenter = [0, 0, 4]; SETS[key].env.shadowExtent = 15;
+}
+function buildForest() { // forest floor: trees, bushes, droppings pile foreground
+  const it = []; seed(411);
+  TX.forestG = grassTex("#5a7042", "#7cb862", 417);
+  addTo(it, new Geo().box(-24, 24, -0.06, -0.02, -8, 42, 5), { tex: TX.forestG, color: [0.92, 1, 0.92] });
+  const leaf = new Geo(), cherry = new Geo(), trunk = new Geo(), leafHi = new Geo(), cherryHi = new Geo();
+  for (const [x, z, s] of [[-4.6, 5.5, 1.2], [4.8, 6.5, 1.25], [-3.2, 9.5, 1.4], [3.4, 11, 1.5], [-6, 13, 1.6], [6.2, 15, 1.7], [0, 17, 1.8], [-2.6, 3.4, 0.9], [3.1, 2.8, 0.85]])
+    coffeeBush(leaf, cherry, trunk, x, z, s, leafHi, cherryHi);
+  for (const [x, z] of [[-7.5, 10], [7.8, 12], [-5, 18], [5.5, 20]]) trunk.cyl([x, 2.4, z], 0.32, 5, "y", 10);
+  addTo(it, trunk, { color: hx("#4e3a2c"), outline: 0.014 });
+  addTo(it, leaf, { color: hx("#2c5c34"), outline: 0.012 });
+  addTo(it, leafHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, cherry, { color: hx("#c92a2a"), spec: 0.9, rough: 0.25, outline: 0.004 });
+  addTo(it, cherryHi, { color: [1, 0.92, 0.88], em: lin("#fff2e0", 0.7), noShadow: true });
+  grassTufts(it, 418, 105, -7.5, 7.5, 0.2, 12);
+  flowers(it, 419, 36, -6.5, 6.5, 0.4, 10);
+  const fallen = new Geo(); seed(420);
+  for (let i = 0; i < 60; i++) fallen.ellip([(rnd() - 0.5) * 12, 0.025, 0.3 + rnd() * 10], [0.11, 0.02, 0.07], 8);
+  addTo(it, fallen, { color: hx("#8a9a4a"), outline: 0.003 });
+  clouds(it, 421, 7, 11, 40, "#ffffff", 0.55);
+  palmTree(it, -4.0, 11, 1.1, false); palmTree(it, 4.2, 12, 1.2, false); palmTree(it, 3.4, 8.2, 0.9, false);
+  bananaPlant(it, -3.4, 7.6, 1.0); bananaPlant(it, 3.8, 6.2, 0.85);
+  kuboHouse(it, 4.45, 13.5, 1.12);
+  chicken(it, -1.32, 2.55, 0.8, 1); chicken(it, 2.3, 5.4, 0.7, -1);
+  fgLeaves(it);
+  const rocks = new Geo(); seed(412);
+  for (let i = 0; i < 12; i++) rocks.ellip([(rnd() - 0.5) * 11, 0.08, 0.5 + rnd() * 9], [0.22 + rnd() * 0.2, 0.14, 0.2], 8);
+  addTo(it, rocks, { color: hx("#8a8d90"), outline: 0.008 });
+  droppings(it, -0.55, 3.05, 1.25); // screen-right foreground, readable
+  droppings(it, 1.9, 5.2, 0.8);
+  const hills = new Geo(); hills.cone([0, -0.1, 44], 18, 0.5, 7, 14);
+  addTo(it, hills, { color: hx("#46684e"), outline: 0.02 });
+  SETS.forest = { items: it, env: richSky(envOutdoor("#fff0dc", 0.99)) };
+  SETS.forest.env.shadowCenter = [0, 0, 4]; SETS.forest.env.shadowExtent = 15;
+}
+function yardBase(it) { // farmer yard: ground, bamboo fence, kubo wall, trees, sun
+  TX.yardG = dirtTex("#8a7a52", 422);
+  addTo(it, new Geo().box(-20, 20, -0.06, -0.02, -8, 30, 5), { tex: TX.yardG, color: [1, 1, 1] });
+  const fence = new Geo();
+  for (let x = -7; x <= 7; x += 0.55) fence.cyl([x, 0.75, 8.6], 0.09, 1.5, "y", 8);
+  fence.box(-7.2, 7.2, 0.55, 0.65, 8.48, 8.56); fence.box(-7.2, 7.2, 1.15, 1.25, 8.48, 8.56);
+  addTo(it, fence, { color: hx("#b39a5e"), outline: 0.008 });
+  addTo(it, new Geo().box(3.4, 7.6, 0, 3.0, 6.4, 8.4), { tex: woodTex("#9a7a4e", "#4a3018", 7, true), color: [1, 1, 1], outline: 0.018 });
+  const roof = new Geo(); roof.hexa([[3.0, 3.0, 8.8], [8.0, 3.0, 8.8], [8.0, 3.0, 6.0], [3.0, 3.0, 6.0], [5.5, 4.4, 8.8], [5.5, 4.4, 8.8], [5.5, 4.4, 6.0], [5.5, 4.4, 6.0]]);
+  addTo(it, roof, { color: hx("#8a6f42"), outline: 0.018 });
+  addTo(it, new Geo().box(4.4, 5.4, 0.9, 2.2, 6.28, 6.42), { color: hx("#5a4028"), outline: 0.012 });
+  const leaf = new Geo(), cherry = new Geo(), trunk = new Geo(), leafHi = new Geo(), cherryHi = new Geo();
+  coffeeBush(leaf, cherry, trunk, -4.6, 6.8, 1.3, leafHi, cherryHi); coffeeBush(leaf, cherry, trunk, -6.2, 9.5, 1.5, leafHi, cherryHi);
+  coffeeBush(leaf, cherry, trunk, 2.6, 7.6, 1.05, leafHi, cherryHi);
+  addTo(it, trunk, { color: hx("#5a4030"), outline: 0.01 });
+  addTo(it, leaf, { color: hx("#2f6238"), outline: 0.012 });
+  addTo(it, leafHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, cherry, { color: hx("#c92a2a"), spec: 0.9, rough: 0.25, outline: 0.004 });
+  addTo(it, cherryHi, { color: [1, 0.92, 0.88], em: lin("#fff2e0", 0.7), noShadow: true });
+  grassTufts(it, 423, 90, -7, 7, 0.3, 8, "#5d8a46", 1.6);
+  flowers(it, 424, 24, -6.5, 3, 0.5, 7.5);
+  // sampayan: clothesline with towels on the fence
+  const line = new Geo(); line.box(-3.4, 0.6, 1.78, 1.81, 8.42, 8.45); addTo(it, line, { color: [0.25, 0.2, 0.16] });
+  for (const [tx, col] of [[-2.9, "#e8e2d4"], [-2.0, "#7ab8c8"], [-1.1, "#e8a0a8"], [-0.25, "#f2d88a"]])
+    addTo(it, new Geo().box(tx - 0.32, tx + 0.32, 1.12, 1.78, 8.4, 8.46), { color: hx(col), outline: 0.008 });
+  palmTree(it, -4.1, 11, 1.1, false); palmTree(it, 4.4, 12, 1.2, false);
+  bananaPlant(it, -3.2, 7.4, 0.9);
+  bunting(it, -3.6, 3.6, 3.7, 8.3, 0.55, 16);
+  chicken(it, -2.35, 4.9, 0.75, 1);
+  addTo(it, picQuad(5.9, 2.05, 6.36, 1.05, 1.05), { tex: capizTex(), color:[1,1,1], em: lin("#ffe9b8",0.3), mode:2, toonLight:0, noShadow:true });
+  clouds(it, 425, 7, 10.5, 38, "#ffffff", 0.55);
+  const halo = new Geo(); halo.sphere([-8, 9.5, 37.5], 2.9, 22);
+  addTo(it, halo, { color: [1, 0.88, 0.6], em: lin("#ffdf9a", 0.8), noShadow: true });
+  const sun = new Geo(); sun.sphere([-8, 9.5, 36], 1.8, 28);
+  addTo(it, sun, { color: [1, 0.9, 0.6], em: lin("#ffd76a", 2.0), noShadow: true });
+}
+function buildWash() { // palanggana washing station
+  const it = []; seed(421); yardBase(it);
+  const stand = new Geo();
+  for (const x of [-0.55, 0.55]) for (const z of [2.75, 3.65]) stand.box(x - 0.05, x + 0.05, 0, 0.42, z - 0.05, z + 0.05);
+  stand.box(-0.7, 0.7, 0.38, 0.44, 2.62, 3.78);
+  addTo(it, stand, { color: hx("#7a5a36"), outline: 0.01 });
+  const basin = new Geo(); basin.cyl([0, 0.58, 3.2], 0.62, 0.3, "y", 26);
+  addTo(it, basin, { color: hx("#3a7ca8"), spec: 0.7, outline: 0.012 });
+  const water = new Geo(); water.cyl([0, 0.72, 3.2], 0.56, 0.03, "y", 26);
+  addTo(it, water, { color: hx("#9fd0e8"), spec: 1.6, rough: 0.1, noShadow: true });
+  beanDisc(it, 0, 0.735, 3.2, 0.42, "#c9b088");
+  const bask = new Geo(); bask.cyl([1.35, 0.26, 3.3], 0.36, 0.52, "y", 14);
+  addTo(it, bask, { color: hx("#c8a45e"), outline: 0.012 });
+  beanDisc(it, 1.35, 0.53, 3.3, 0.3, "#c9b088");
+  const dip = new Geo(); dip.cyl([-1.25, 0.2, 3.15], 0.2, 0.4, "y", 14);
+  addTo(it, dip, { color: hx("#8a5a3a"), outline: 0.01 });
+  const bubbles = new Geo(); seed(426);
+  for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.5; bubbles.sphere([Math.cos(a) * rr, 0.76 + rnd() * 0.05, 3.2 + Math.sin(a) * rr], 0.03 + rnd() * 0.045, 9); }
+  for (let i = 0; i < 6; i++) bubbles.sphere([(rnd() - 0.5) * 0.9, 0.88 + rnd() * 0.26, 3.2 + (rnd() - 0.5) * 0.7], 0.02 + rnd() * 0.022, 8);
+  addTo(it, bubbles, { color: [0.95, 0.99, 1], em: lin("#dff2ff", 0.55), spec: 1.4, rough: 0.08, noShadow: true });
+  const splash = new Geo(); seed(427);
+  for (let i = 0; i < 22; i++) splash.sphere([(rnd() - 0.5) * 1.15, 0.8 + rnd() * 0.28, 3.2 + (rnd() - 0.5) * 0.95], 0.02 + rnd() * 0.025, 7);
+  addTo(it, splash, { color: hx("#bfe4f4"), em: lin("#cfeaff", 0.4), noShadow: true });
+  SETS.wash = { items: it, env: richSky(envOutdoor("#fff0dc", 0.99)) };
+  SETS.wash.env.shadowCenter = [0, 0, 3.4]; SETS.wash.env.shadowExtent = 10;
+}
+function buildBilad() { // bilao of beans drying under the sun
+  const it = []; seed(422); yardBase(it);
+  const stand = new Geo();
+  for (const x of [-0.75, 0.95]) for (const z of [2.8, 4.1]) stand.box(x - 0.05, x + 0.05, 0, 0.4, z - 0.05, z + 0.05);
+  addTo(it, stand, { color: hx("#7a5a36"), outline: 0.01 });
+  const bilao = new Geo(); bilao.cyl([0.1, 0.45, 3.45], 1.08, 0.07, "y", 30);
+  addTo(it, bilao, { color: hx("#c8a45e"), outline: 0.012 });
+  beanDisc(it, 0.1, 0.49, 3.45, 0.95, "#c9b088");
+  const bask = new Geo(); bask.cyl([-1.7, 0.26, 3.4], 0.36, 0.52, "y", 14);
+  addTo(it, bask, { color: hx("#c8a45e"), outline: 0.012 });
+  beanDisc(it, -1.7, 0.53, 3.4, 0.3, "#c9b088");
+  const bilao2 = new Geo(); bilao2.cyl([-1.85, 0.16, 4.6], 0.72, 0.06, "y", 26);
+  addTo(it, bilao2, { color: hx("#d8b96e"), outline: 0.01 });
+  beanDisc(it, -1.85, 0.2, 4.6, 0.62, "#c9b088");
+  const birds = new Geo();
+  for (const [bx, by] of [[-3.6, 4.6], [-2.7, 5.1], [3.4, 5.4]]) {
+    birds.ellip([bx, by, 20], [0.34, 0.09, 0.12], 10);
+    birds.ellip([bx - 0.36, by + 0.12, 20], [0.3, 0.07, 0.1], 10);
+    birds.ellip([bx + 0.36, by + 0.12, 20], [0.3, 0.07, 0.1], 10);
+  }
+  addTo(it, birds, { color: hx("#3a4458"), outline: 0.006, noShadow: true });
+  SETS.bilad = { items: it, env: richSky(envOutdoor("#fff2d8", 1.0)) };
+  SETS.bilad.env.shadowCenter = [0, 0, 3.4]; SETS.bilad.env.shadowExtent = 10;
+}
+function buildRoast() { // kawali over open fire
+  const it = []; seed(423); yardBase(it);
+  const stones = new Geo(); seed(424);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; stones.ellip([Math.cos(a) * 0.62, 0.14, 3.35 + Math.sin(a) * 0.55], [0.2, 0.16, 0.18], 8); }
+  addTo(it, stones, { color: hx("#7d7f84"), outline: 0.01 });
+  const logs = new Geo();
+  logs.cyl([0, 0.16, 3.35], 0.09, 1.0, "x", 10); logs.cyl([0.1, 0.24, 3.3], 0.08, 0.9, "z", 10);
+  addTo(it, logs, { color: hx("#5a3a22"), outline: 0.01 });
+  const flame = new Geo();
+  flame.cone([-0.18, 0.2, 3.35], 0.3, 0.02, 0.62, 14); flame.cone([0.22, 0.2, 3.28], 0.24, 0.02, 0.5, 14); flame.cone([0.02, 0.2, 3.5], 0.2, 0.02, 0.42, 14);
+  addTo(it, flame, { color: [1, 0.55, 0.15], em: lin("#ff8a2a", 2.8), noShadow: true });
+  const flameIn = new Geo();
+  flameIn.cone([-0.14, 0.22, 3.32], 0.17, 0.015, 0.44, 12); flameIn.cone([0.2, 0.22, 3.3], 0.13, 0.015, 0.36, 12); flameIn.cone([0.03, 0.22, 3.46], 0.11, 0.015, 0.3, 12);
+  addTo(it, flameIn, { color: [1, 0.88, 0.45], em: lin("#ffd76a", 3.4), noShadow: true });
+  const embers = new Geo(); seed(428);
+  for (let i = 0; i < 26; i++) embers.sphere([(rnd() - 0.5) * 0.85, 0.18 + rnd() * 0.14, 3.35 + (rnd() - 0.5) * 0.7], 0.035 + rnd() * 0.035, 8);
+  addTo(it, embers, { color: [1, 0.45, 0.12], em: lin("#ff6a1a", 2.4), noShadow: true });
+  const sparks = new Geo(); seed(429);
+  for (let i = 0; i < 30; i++) sparks.sphere([(rnd() - 0.5) * 0.9 + rnd() * 0.35, 0.85 + rnd() * 1.15, 3.35 + (rnd() - 0.5) * 0.6], 0.016 + rnd() * 0.02, 6);
+  addTo(it, sparks, { color: [1, 0.8, 0.4], em: lin("#ffcf6a", 3.2), noShadow: true });
+  const kawali = new Geo(); kawali.cyl([0, 0.72, 3.35], 0.66, 0.2, "y", 28);
+  kawali.box(-0.92, -0.62, 0.76, 0.84, 3.28, 3.42); kawali.box(0.62, 0.92, 0.76, 0.84, 3.28, 3.42);
+  addTo(it, kawali, { color: hx("#2e2e34"), spec: 0.8, outline: 0.012 });
+  beanDisc(it, 0, 0.83, 3.35, 0.55, "#5a3a22");
+  const smoke = new Geo(); seed(425);
+  for (let i = 0; i < 7; i++) smoke.ellip([(rnd() - 0.5) * 0.3 + i * 0.08, 1.12 + i * 0.19, 3.35 + (rnd() - 0.5) * 0.2], [0.06 + i * 0.016, 0.04 + i * 0.01, 0.055 + i * 0.013], 10);
+  addTo(it, smoke, { color: [0.72, 0.74, 0.78], em: lin("#8a909a", 0.14), noShadow: true });
+  const woodpile = new Geo();
+  for (let i = 0; i < 5; i++) woodpile.cyl([1.62, 0.12 + Math.floor(i / 3) * 0.19, 3.15 + (i % 3) * 0.24], 0.085, 0.85, "x", 10);
+  addTo(it, woodpile, { color: hx("#6a4630"), outline: 0.01 });
+  const sack = new Geo(); sack.ellip([-1.65, 0.34, 3.4], [0.42, 0.36, 0.38], 14);
+  addTo(it, sack, { color: hx("#b8a27a"), outline: 0.012 });
+  beanDisc(it, -1.65, 0.68, 3.4, 0.3, "#5a3a22");
+  SETS.roast = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)) };
+  SETS.roast.env.shadowCenter = [0, 0, 3.4]; SETS.roast.env.shadowExtent = 10;
+}
+function buildCafe() { // sosyal cafe: table, cup, sign, window, lamp
+  const it = []; seed(441);
+  TX.cafeWall = wallpaperTex("#bb986c", "#a8845c", "#f0e0b8"); TX.cafeFloor = woodTex("#8a5c34", "#38200e", 10);
+  room(it, TX.cafeWall, TX.cafeFloor, 6, 6, 3.4, null);
+  TX.cafeSign = signTex([["KAPE ALAMID", 92, 0.42], ["PREMIUM", 54, 0.78]], "#2e1e14", "#e8c87a", 1024, 320);
+  addTo(it, new Geo().box(-1.7, 1.7, 2.35, 3.25, 5.82, 5.96), { color: hx("#241812"), outline: 0.016 });
+  addTo(it, picQuad(0, 2.8, 5.8, 3.2, 0.82), { tex: TX.cafeSign, color: [1, 1, 1], em: lin("#e8c87a", 0.22), mode: 2, toonLight: 0, noShadow: true });
+  TX.cafeWin = ctex(512, 512, (g) => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, "#bcd8f0"); gr.addColorStop(1, "#e8f0dc"); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = "#7a9a8a"; for (let i = 0; i < 6; i++) g.fillRect(i * 92 + 10, 240 - (i % 3) * 60, 66, 272 + (i % 3) * 60); }, false);
+  addTo(it, picQuad(-1.42, 1.82, 5.96, 0.72, 1.05), { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.42), mode: 2, toonLight: 0, noShadow: true });
+  addTo(it, picQuad(1.45, 2.82, 5.96, 0.6, 0.6), { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.35), mode: 2, toonLight: 0, noShadow: true });
+  const beams = new Geo(); for (const bz of [1.2, 3.0, 4.8]) beams.box(-6, 6, 3.18, 3.4, bz - 0.14, bz + 0.14);
+  addTo(it, beams, { color: hx("#5a3c20"), outline: 0.012 });
+  TX.cafePic = ctex(512, 640, (g) => { g.fillStyle="#f4ecd8"; g.fillRect(0,0,512,640); g.fillStyle="#7ab0e8"; g.fillRect(36,36,440,300);
+    g.fillStyle="#3e6a4c"; g.beginPath(); g.moveTo(36,336); g.lineTo(200,140); g.lineTo(330,336); g.fill();
+    g.fillStyle="#2f6238"; g.beginPath(); g.moveTo(210,336); g.lineTo(360,180); g.lineTo(476,336); g.fill();
+    g.fillStyle="#8a5c34"; g.fillRect(36,336,440,268); g.fillStyle="#c92a2a";
+    seed(606); for (let i=0;i<40;i++){ g.beginPath(); g.arc(60+rnd()*390,370+rnd()*200,9,0,7); g.fill(); }
+    g.strokeStyle="#5a3c20"; g.lineWidth=22; g.strokeRect(11,11,490,618); }, false);
+  addTo(it, picQuad(-1.45, 2.85, 5.94, 0.52, 0.6), { tex: TX.cafePic, color:[1,1,1], mode:2, toonLight:0, noShadow:true });
+  // counter with jars at back right (sari-sari style shelves)
+  addTo(it, new Geo().box(1.28, 2.5, 0, 1.02, 5.15, 5.85, 1.1), { tex: woodTex("#7a5230","#33200e",6,true), color:[1,1,1], outline:0.014 });
+  addTo(it, new Geo().box(1.22, 2.56, 1.02, 1.1, 5.08, 5.92), { color: hx("#5a3a22"), outline: 0.012 });
+  const counterJars = new Geo(), counterLids = new Geo();
+  for (let i=0;i<3;i++){ counterJars.cyl([1.5+i*0.4,1.32,5.5],0.14,0.44,"y",14); counterLids.cyl([1.5+i*0.4,1.57,5.5],0.15,0.07,"y",14); }
+  addTo(it, counterJars, { color: hx("#8a5f36"), spec: 0.9, outline: 0.008 });
+  addTo(it, counterLids, { color: hx("#b83a3a"), outline: 0.007 });
+  const wf = new Geo(); wf.box(-2.24, -1.32, 2.37, 2.45, 5.88, 5.98); wf.box(-2.24, -1.32, 1.19, 1.27, 5.88, 5.98);
+  wf.box(-2.24, -2.16, 1.27, 2.37, 5.9, 5.98); wf.box(-1.4, -1.32, 1.27, 2.37, 5.9, 5.98);
+  addTo(it, wf, { color: hx("#4a3220"), outline: 0.012 });
+  // table (foreground center) + cup + saucer + beans jar
+  addTo(it, new Geo().box(-1.35, 1.35, 0.74, 0.8, 3.95, 5.0), { color: hx("#5a3a22"), outline: 0.012 });
+  const tl = new Geo(); for (const x of [-1.2, 1.2]) for (const z of [4.1, 4.85]) tl.box(x - 0.05, x + 0.05, 0, 0.74, z - 0.05, z + 0.05);
+  addTo(it, tl, { color: hx("#3e2814"), outline: 0.008 });
+  const cup = new Geo(); cup.cyl([-0.45, 0.87, 4.35], 0.14, 0.14, "y", 18);
+  addTo(it, cup, { color: hx("#f4f1ea"), outline: 0.008 });
+  const cof = new Geo(); cof.cyl([-0.45, 0.945, 4.35], 0.12, 0.02, "y", 18);
+  addTo(it, cof, { color: hx("#4a2c18"), spec: 1.2, noShadow: true });
+  const jar = new Geo(); jar.cyl([0.75, 0.98, 4.5], 0.17, 0.36, "y", 16);
+  addTo(it, jar, { color: hx("#6e4a2a"), spec: 0.9, outline: 0.008 });
+  beanDisc(it, 0.75, 1.17, 4.5, 0.13, "#5a3a22");
+  // chairs + hanging lamp
+  for (const cx of [-0.85, 0.85]) {
+    const ch = new Geo(); ch.box(cx - 0.3, cx + 0.3, 0.46, 0.52, 5.05, 5.55);
+    for (const x of [cx - 0.24, cx + 0.24]) for (const z of [5.12, 5.48]) ch.box(x - 0.035, x + 0.035, 0, 0.46, z - 0.035, z + 0.035);
+    ch.box(cx - 0.3, cx + 0.3, 0.95, 1.45, 5.47, 5.55);
+    addTo(it, ch, { color: hx("#7a5636"), outline: 0.01 });
+  }
+  for (const lx of [-2.3, 2.3]) {
+    const cord = new Geo(); cord.cyl([lx, 3.05, 3.1], 0.02, 0.7, "y", 6); addTo(it, cord, { color: [0.1, 0.1, 0.1] });
+    const shade = new Geo(); shade.cone([lx, 2.42, 3.1], 0.42, 0.1, 0.34, 20); addTo(it, shade, { color: hx("#2f6a5a"), spec: 0.9, outline: 0.012 });
+    const bulb = new Geo(); bulb.sphere([lx, 2.4, 3.1], 0.11, 14); addTo(it, bulb, { color: [1, 0.9, 0.7], em: lin("#ffcf8a", 2.8), noShadow: true });
+    const glow = new Geo(); glow.sphere([lx, 2.4, 3.1], 0.3, 14); addTo(it, glow, { color: [1, 0.85, 0.6], em: lin("#ffcf8a", 0.35), noShadow: true });
+  }
+  // shelf with cups + jars, menu board, plant, rug, steam over table cup
+  addTo(it, new Geo().box(-2.2, -1.35, 1.02, 1.1, 5.62, 5.92), { color: hx("#5a3a22"), outline: 0.012 });
+  const shelfItems = new Geo();
+  for (let i = 0; i < 3; i++) shelfItems.cyl([-2.02 + i * 0.32, 1.2, 5.77], 0.09, 0.2, "y", 14);
+  addTo(it, shelfItems, { color: hx("#f4f1ea"), outline: 0.008 });
+  const shelfJars = new Geo();
+  for (let i = 0; i < 3; i++) shelfJars.cyl([-2.02 + i * 0.34, 0.62, 5.55], 0.12, 0.3, "y", 14);
+  addTo(it, shelfJars, { color: hx("#6e4a2a"), spec: 0.9, outline: 0.008 });
+  addTo(it, new Geo().box(-2.2, -1.35, 0.44, 0.5, 5.35, 5.75), { color: hx("#5a3a22"), outline: 0.012 });
+  TX.menuBoard = signTex([["MENU", 72, 0.24], ["ALAMID  \u20B1\u20B1\u20B1", 58, 0.55], ["BARAKO  \u20B1", 58, 0.84]], "#26302a", "#f2e6c8", 768, 512);
+  addTo(it, new Geo().box(1.02, 1.9, 1.66, 2.36, 5.86, 5.96), { color: hx("#3e2814"), outline: 0.014 });
+  addTo(it, picQuad(1.46, 2.01, 5.84, 0.8, 0.62), { tex: TX.menuBoard, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+  const pot = new Geo(); pot.cyl([2.85, 0.28, 4.9], 0.34, 0.56, "y", 16); addTo(it, pot, { color: hx("#a85a3a"), outline: 0.012 });
+  const plant = new Geo(), plantHi = new Geo();
+  for (const [dx, dy, r] of [[0, 0.95, 0.42], [-0.3, 0.78, 0.3], [0.3, 0.8, 0.32], [0, 1.22, 0.3]]) plant.ellip([2.85 + dx, dy, 4.9], [r, r * 0.8, r * 0.85], 12);
+  plantHi.ellip([2.7, 1.12, 4.62], [0.24, 0.16, 0.18], 10);
+  addTo(it, plant, { color: hx("#2f6238"), outline: 0.01 });
+  addTo(it, plantHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, new Geo().box(-1.9, 1.9, 0.012, 0.03, 3.55, 5.55, 1.15), { tex: banigTex(), color: [1, 1, 1], outline: 0.006 });
+  const pastry = new Geo(); pastry.cyl([0.15, 0.84, 4.7], 0.24, 0.05, "y", 20); addTo(it, pastry, { color: hx("#f4f1ea"), outline: 0.008 });
+  const cake = new Geo(); cake.cyl([0.15, 0.93, 4.7], 0.17, 0.13, "y", 20); addTo(it, cake, { color: hx("#e8b8c8"), outline: 0.008 });
+  const cherryTop = new Geo(); cherryTop.sphere([0.15, 1.03, 4.7], 0.045, 10); addTo(it, cherryTop, { color: hx("#c92a2a"), spec: 1, outline: 0.004 });
+  SETS.cafe = { items: it, env: envInterior("#ffd9a8", [-0.3, 0.8, 0.5], "#7a5a3e", 1.18) };
+  SETS.cafe.env.shadowCenter = [0, 0.8, 3.2]; SETS.cafe.env.shadowExtent = 7;
+}
+function buildCage() { // hawla: big readable cage, bowl of cherries inside, bare yard
+  const it = []; seed(451);
+  TX.cageG = dirtTex("#7d6c4c", 431);
+  addTo(it, new Geo().box(-20, 20, -0.06, -0.02, -8, 30, 5), { tex: TX.cageG, color: [1, 1, 1] });
+  const bars = new Geo();
+  const x0 = -1.75, x1 = 0.75, zF = 2.5, zB = 4.1, hTop = 1.78;
+  for (let x = x0; x <= x1 + 0.01; x += 0.25) { bars.box(x - 0.022, x + 0.022, 0, hTop, zF - 0.022, zF + 0.022); bars.box(x - 0.022, x + 0.022, 0, hTop, zB - 0.022, zB + 0.022); }
+  for (let z = zF; z <= zB + 0.01; z += 0.27) { bars.box(x0 - 0.022, x0 + 0.022, 0, hTop, z - 0.022, z + 0.022); bars.box(x1 - 0.022, x1 + 0.022, 0, hTop, z - 0.022, z + 0.022); }
+  for (const y of [0.06, 0.92, hTop - 0.05]) {
+    bars.box(x0 - 0.04, x1 + 0.04, y, y + 0.06, zF - 0.03, zF + 0.03); bars.box(x0 - 0.04, x1 + 0.04, y, y + 0.06, zB - 0.03, zB + 0.03);
+    bars.box(x0 - 0.03, x0 + 0.03, y, y + 0.06, zF, zB); bars.box(x1 - 0.03, x1 + 0.03, y, y + 0.06, zF, zB);
+  }
+  for (let x = x0; x <= x1 + 0.01; x += 0.31) bars.box(x - 0.02, x + 0.02, hTop, hTop + 0.04, zF, zB); // roof bars
+  // door outline + padlock on front
+  bars.box(-0.15, 0.55, 0.1, 0.16, zF - 0.05, zF - 0.01); bars.box(-0.15, 0.55, 1.28, 1.34, zF - 0.05, zF - 0.01);
+  bars.box(-0.15, -0.09, 0.1, 1.34, zF - 0.05, zF - 0.01); bars.box(0.49, 0.55, 0.1, 1.34, zF - 0.05, zF - 0.01);
+  addTo(it, bars, { color: hx("#565a63"), spec: 1.1, rough: 0.3, outline: 0.006 });
+  const lock = new Geo(); lock.box(0.42, 0.6, 0.78, 1.0, zF - 0.12, zF - 0.04);
+  addTo(it, lock, { color: hx("#c8a040"), spec: 1.1, outline: 0.008 });
+  const floor = new Geo(); floor.box(x0, x1, 0.005, 0.045, zF, zB, 1.2);
+  addTo(it, floor, { tex: woodTex("#8a683e", "#3d2812", 6), color: [1, 1, 1], outline: 0.008 });
+  const bowl = new Geo(); bowl.cyl([0.35, 0.13, 3.5], 0.3, 0.17, "y", 18);
+  addTo(it, bowl, { color: hx("#a83a3a"), outline: 0.01 });
+  const cher = new Geo(); seed(452);
+  for (let i = 0; i < 12; i++) cher.sphere([0.35 + (rnd() - 0.5) * 0.4, 0.24 + rnd() * 0.07, 3.5 + (rnd() - 0.5) * 0.4], 0.06, 8);
+  addTo(it, cher, { color: hx("#c92a2a"), outline: 0.004 });
+  droppings(it, -1.15, 3.75, 0.75);
+  // bare fence + one coffee bush far behind (walang gubat)
+  const straw = new Geo(); seed(432);
+  for (let i = 0; i < 46; i++) straw.box(-1.55 + rnd() * 2.1, -1.2 + rnd() * 2.1, 0.05, 0.075, 2.7 + rnd() * 1.2, 2.76 + rnd() * 1.2);
+  addTo(it, straw, { color: hx("#d8c078"), outline: 0.003 });
+  const waterBowl = new Geo(); waterBowl.cyl([-1.3, 0.11, 2.95], 0.24, 0.14, "y", 18);
+  addTo(it, waterBowl, { color: hx("#3a7ca8"), spec: 0.8, outline: 0.01 });
+  const waterTop = new Geo(); waterTop.cyl([-1.3, 0.185, 2.95], 0.2, 0.02, "y", 18);
+  addTo(it, waterTop, { color: hx("#9fd0e8"), spec: 1.5, rough: 0.1, noShadow: true });
+  grassTufts(it, 433, 70, -6.5, 6.5, 0.4, 8, "#6a8a4a", 0);
+  const leaf = new Geo(), cherry = new Geo(), trunk = new Geo(), leafHi = new Geo(), cherryHi = new Geo();
+  coffeeBush(leaf, cherry, trunk, -5.2, 9.8, 1.5, leafHi, cherryHi);
+  coffeeBush(leaf, cherry, trunk, 5.6, 10.5, 1.6, leafHi, cherryHi);
+  addTo(it, trunk, { color: hx("#5a4030"), outline: 0.01 });
+  addTo(it, leaf, { color: hx("#2f6238"), outline: 0.012 });
+  addTo(it, leafHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, cherry, { color: hx("#c92a2a"), spec: 0.9, outline: 0.004 });
+  addTo(it, cherryHi, { color: [1, 0.92, 0.88], em: lin("#fff2e0", 0.7), noShadow: true });
+  palmTree(it, -4.0, 11, 1.1, false); palmTree(it, 4.2, 12, 1.2, false);
+  bananaPlant(it, 3.6, 7.8, 0.9);
+  kuboHouse(it, -4.5, 13.5, 1.1);
+  chicken(it, 2.45, 4.4, 0.75, -1);
+  clouds(it, 434, 6, 11, 38, "#ffffff", 0.5);
+  const fence = new Geo();
+  for (let x = -7; x <= 7; x += 0.55) fence.cyl([x, 0.75, 8.6], 0.09, 1.5, "y", 8);
+  fence.box(-7.2, 7.2, 1.15, 1.25, 8.48, 8.56);
+  addTo(it, fence, { color: hx("#a8905c"), outline: 0.008 });
+  SETS.cage = { items: it, env: richSky(envOutdoor("#ffe4c0", 0.96)) };
+  SETS.cage.env.shadowCenter = [0, 0, 3.4]; SETS.cage.env.shadowExtent = 10;
+}
+function buildMarket() { // stall with sacks of beans + price sign
+  const it = []; seed(461); yardBase(it);
+  addTo(it, new Geo().box(-2.0, 2.0, 0.72, 0.8, 3.3, 4.5), { color: hx("#7a5a36"), outline: 0.012 });
+  const tl = new Geo(); for (const x of [-1.85, 1.85]) for (const z of [3.45, 4.35]) tl.box(x - 0.05, x + 0.05, 0, 0.72, z - 0.05, z + 0.05);
+  addTo(it, tl, { color: hx("#5a4028"), outline: 0.008 });
+  for (const [x, z] of [[-1.3, 3.9], [-0.35, 4.05], [0.65, 3.9], [1.45, 4.05]]) {
+    const sack = new Geo(); sack.ellip([x, 1.06, z], [0.4, 0.34, 0.36], 12);
+    addTo(it, sack, { color: hx("#b8a27a"), outline: 0.012 });
+    beanDisc(it, x, 1.38, z, 0.28, "#5a3a22");
+  }
+  TX.priceSign = signTex([["KAPE ALAMID", 84, 0.36], ["\u20B1 / KILO", 84, 0.76]], "#f4ecd8", "#7a2e1e", 1024, 384);
+  addTo(it, new Geo().box(-1.5, 1.5, 2.15, 3.15, 4.62, 4.74), { color: hx("#5a4028"), outline: 0.014 });
+  addTo(it, picQuad(0, 2.65, 4.6, 2.85, 0.92), { tex: TX.priceSign, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+  const posts = new Geo(); posts.box(-1.55, -1.45, 0, 2.2, 4.62, 4.72); posts.box(1.45, 1.55, 0, 2.2, 4.62, 4.72);
+  posts.box(-2.15, -2.05, 0, 3.05, 3.15, 3.25); posts.box(2.05, 2.15, 0, 3.05, 3.15, 3.25);
+  addTo(it, posts, { color: hx("#5a4028"), outline: 0.01 });
+  TX.awning = ctex(512, 256, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#f4ecd8" : "#b83a3a"; g.fillRect(i * 64, 0, 64, 256); } seed(435); speckle(g, 512, 256, 1800, 0.08); });
+  const awn = new Geo(); awn.quad([2.35, 3.02, 2.95], [-2.35, 3.02, 2.95], [-2.35, 3.62, 4.85], [2.35, 3.62, 4.85], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, awn, { tex: TX.awning, color: [1, 1, 1], outline: 0.012 });
+  const crates = new Geo();
+  for (const [cx, cy, cz] of [[-2.35, 0.3, 3.7], [-2.35, 0.9, 3.75], [2.4, 0.3, 3.9]]) crates.box(cx - 0.42, cx + 0.42, cy - 0.3, cy + 0.3, cz - 0.36, cz + 0.36);
+  addTo(it, crates, { tex: woodTex("#9a7a4e", "#4a3018", 4), color: [1, 1, 1], outline: 0.012 });
+  const hang = new Geo(), hangLeaf = new Geo(); seed(436);
+  for (const hx3 of [-1.7, -0.6, 0.6, 1.7]) {
+    for (let i = 0; i < 7; i++) hang.sphere([hx3 + (rnd() - 0.5) * 0.22, 2.82 - rnd() * 0.26, 3.05], 0.055, 9);
+    hangLeaf.ellip([hx3, 2.92, 3.05], [0.2, 0.07, 0.1], 10);
+  }
+  addTo(it, hang, { color: hx("#c92a2a"), spec: 0.9, outline: 0.004 });
+  addTo(it, hangLeaf, { color: hx("#3f7a44"), outline: 0.006 });
+  // palengke side stalls + readable price signs
+  for (const sx of [-1, 1]) {
+    addTo(it, new Geo().box(sx*2.62-0.85, sx*2.62+0.85, 0.68, 0.76, 3.9, 5.1), { color: hx("#7a5a36"), outline: 0.012 });
+    const sl = new Geo(); for (const dx of [-0.8,0.8]) for (const dz of [4.05,4.95]) sl.box(sx*2.62+dx-0.05,sx*2.62+dx+0.05,0,0.68,dz-0.05,dz+0.05);
+    addTo(it, sl, { color: hx("#5a4028"), outline: 0.008 });
+    const awn2 = new Geo(); awn2.quad([sx*2.62+1.1,2.42,3.7],[sx*2.62-1.1,2.42,3.7],[sx*2.62-1.1,2.95,5.35],[sx*2.62+1.1,2.95,5.35],[[0,0],[1,0],[1,1],[0,1]]);
+    addTo(it, awn2, { tex: ctex(512,256,(g)=>{ for(let i=0;i<8;i++){ g.fillStyle=i%2?"#f4ecd8":(sx<0?"#2a7a6a":"#2a5a9a"); g.fillRect(i*64,0,64,256);} seed(607); speckle(g,512,256,1500,0.08); }), color:[1,1,1], outline:0.012 });
+    const goods = new Geo(), goods2 = new Geo(); seed(sx<0?608:609);
+    for (let i=0;i<16;i++) goods.sphere([sx*2.62+(rnd()-0.5)*1.35,0.88+rnd()*0.12,4.5+(rnd()-0.5)*0.8],0.11,10);
+    for (let i=0;i<10;i++) goods2.ellip([sx*2.62+(rnd()-0.5)*1.3,0.86,4.15+(rnd()-0.5)*0.4],[0.16,0.09,0.1],10);
+    addTo(it, goods, { color: hx(sx<0?"#e8872a":"#c92a2a"), spec:0.7, outline:0.006 });
+    addTo(it, goods2, { color: hx(sx<0?"#57a04c":"#f2c94c"), outline:0.006 });
+  }
+  TX.signSari = signTex([["KAPE AT BUNGA",64,0.38],["SARIWA ARAW-ARAW",52,0.74]],"#f4ecd8","#7a2e1e",1024,320);
+  addTo(it, picQuad(-1.18, 1.62, 3.22, 0.95, 0.34), { tex: TX.signSari, color:[1,1,1], mode:2, toonLight:0, noShadow:true });
+  TX.signPresyo = signTex([["PRESYO",72,0.36],["KADA KILO",60,0.74]],"#26302a","#f2e6c8",768,384);
+  addTo(it, picQuad(1.22, 1.66, 3.22, 0.72, 0.4), { tex: TX.signPresyo, color:[1,1,1], mode:2, toonLight:0, noShadow:true });
+  bunting(it, -4.6, 4.6, 4.15, 6.4, 0.6, 18); bunting(it, -2.2, 2.2, 3.42, 2.92, 0.3, 14);
+  SETS.market = { items: it, env: richSky(envOutdoor("#fff0dc", 0.99)) };
+  SETS.market.env.shadowCenter = [0, 0, 3.6]; SETS.market.env.shadowExtent = 10;
+}
+function buildMt() { // Mt. Matutum: big mountain, coffee bushes, free forest
+  const it = []; seed(471);
+  TX.mtG = grassTex("#57784e", "#7eb864", 437);
+  addTo(it, new Geo().box(-24, 24, -0.06, -0.02, -8, 42, 5), { tex: TX.mtG, color: [0.95, 1, 0.95] });
+  const mt = new Geo(); mt.cone([0, -0.1, 30], 13, 0.4, 11.5, 18);
+  addTo(it, mt, { color: hx("#3e6a4c"), outline: 0.02 });
+  const cap = new Geo(); cap.cone([0, 8.6, 30], 3.4, 0.4, 2.8, 18);
+  addTo(it, cap, { color: hx("#5d8a5e"), outline: 0.016 });
+  const ridge = new Geo(); ridge.cone([-13, -0.1, 34], 10, 0.4, 7.5, 16); ridge.cone([13.5, -0.1, 36], 11, 0.4, 8.5, 16);
+  addTo(it, ridge, { color: hx("#4c7a58"), outline: 0.018 });
+  const pines = new Geo(), pineTrunk = new Geo(); seed(438);
+  for (let i = 0; i < 26; i++) {
+    const x = (rnd() - 0.5) * 17, z = 9 + rnd() * 9, s = 0.8 + rnd() * 0.9;
+    if (Math.abs(x) < 2.4) continue;
+    pineTrunk.cyl([x, 0.5 * s, z], 0.09 * s, s, "y", 8);
+    pines.cone([x, 0.8 * s, z], 0.62 * s, 0.08 * s, 1.7 * s, 12);
+    pines.cone([x, 1.7 * s, z], 0.44 * s, 0.05 * s, 1.3 * s, 12);
+  }
+  addTo(it, pineTrunk, { color: hx("#4e3a2c"), outline: 0.01 });
+  addTo(it, pines, { color: hx("#26543a"), outline: 0.012 });
+  const leaf = new Geo(), cherry = new Geo(), trunk = new Geo(), leafHi = new Geo(), cherryHi = new Geo();
+  for (const [x, z, s] of [[-4.4, 5, 1.2], [4.6, 5.5, 1.25], [-3, 8.5, 1.4], [3.2, 9.5, 1.45], [-6, 11, 1.6], [6.2, 12, 1.65], [-2.7, 3.2, 0.85], [3.0, 2.7, 0.8]])
+    coffeeBush(leaf, cherry, trunk, x, z, s, leafHi, cherryHi);
+  addTo(it, trunk, { color: hx("#5a4030"), outline: 0.01 });
+  addTo(it, leaf, { color: hx("#2f6238"), outline: 0.012 });
+  addTo(it, leafHi, { color: hx("#478a4e"), outline: 0.008 });
+  addTo(it, cherry, { color: hx("#c92a2a"), spec: 0.9, rough: 0.25, outline: 0.004 });
+  addTo(it, cherryHi, { color: [1, 0.92, 0.88], em: lin("#fff2e0", 0.7), noShadow: true });
+  grassTufts(it, 439, 100, -7.5, 7.5, 0.2, 12);
+  flowers(it, 440, 52, -6.5, 6.5, 0.4, 11);
+  clouds(it, 441, 8, 11.5, 40, "#ffffff", 0.6);
+  palmTree(it, -4.0, 11, 1.1, false); palmTree(it, 4.2, 12, 1.2, false);
+  bananaPlant(it, -3.3, 7.2, 0.95);
+  kuboHouse(it, 4.5, 13.5, 1.08);
+  TX.mtSign = signTex([["MT. MATUTUM",76,0.4],["BAWAL IKULONG ANG MUSANG",44,0.76]],"#f4ecd8","#2f5c3a",1024,384);
+  const mtPosts = new Geo(); mtPosts.box(-0.65,-0.55,0,2.0,6.4,6.5); mtPosts.box(1.25,1.35,0,2.0,6.4,6.5);
+  addTo(it, mtPosts, { color: hx("#5a4028"), outline: 0.01 });
+  addTo(it, new Geo().box(-0.75,1.45,1.95,2.85,6.42,6.54), { color: hx("#5a4028"), outline: 0.012 });
+  addTo(it, picQuad(0.35, 2.4, 6.4, 2.08, 0.82), { tex: TX.mtSign, color:[1,1,1], mode:2, toonLight:0, noShadow:true });
+  fgLeaves(it);
+  droppings(it, 1.6, 4.6, 0.85);
+  const halo = new Geo(); halo.sphere([8.5, 10, 39.5], 3.0, 22);
+  addTo(it, halo, { color: [1, 0.88, 0.6], em: lin("#ffdf9a", 0.8), noShadow: true });
+  const sun = new Geo(); sun.sphere([8.5, 10, 38], 1.8, 28);
+  addTo(it, sun, { color: [1, 0.9, 0.6], em: lin("#ffd76a", 2.2), noShadow: true });
+  SETS.mt = { items: it, env: richSky(envOutdoor("#fff0dc", 1.0)) };
+  SETS.mt.env.shadowCenter = [0, 0, 4]; SETS.mt.env.shadowExtent = 15;
 }

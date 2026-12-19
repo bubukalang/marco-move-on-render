@@ -321,9 +321,178 @@ function drawProp(g, p, x, y, t, side = 1) {
         g.fill();
         g.stroke();
     }
+    else if (p === "coffeecup") { // cup of coffee with steam (ep4)
+        g.fillStyle = "#f4f1ea"; g.beginPath();
+        g.moveTo(x - 34, y - 40); g.quadraticCurveTo(x - 30, y + 8, x, y + 8);
+        g.quadraticCurveTo(x + 30, y + 8, x + 34, y - 40); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = "#4a2c18"; g.beginPath(); g.ellipse(x, y - 40, 34, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.beginPath(); g.arc(x + 40, y - 18, 15, -1.2, 1.2); g.stroke();
+        g.fillStyle = "#f4f1ea"; g.beginPath(); g.ellipse(x, y + 14, 46, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        for (let i = 0; i < 2; i++) { g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 5; g.beginPath();
+            const sx = x - 10 + i * 20; g.moveTo(sx, y - 54);
+            g.bezierCurveTo(sx - 12, y - 74 - Math.sin(t * 3 + i) * 6, sx + 12, y - 90, sx, y - 110); g.stroke(); }
+        g.strokeStyle = INK;
+    }
+    else if (p === "cash") { // fan of peso bills (ep4 price)
+        for (let i = -1; i <= 1; i++) { g.save(); g.translate(x, y + 10); g.rotate(i * 0.32);
+            g.fillStyle = i === 0 ? "#7ab648" : "#5d9440"; g.beginPath(); g.roundRect(-34, -104, 68, 104, 5); g.fill(); g.stroke();
+            g.fillStyle = "#eaf4dc"; g.beginPath(); g.ellipse(0, -52, 19, 26, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.fillStyle = "#2e5a22"; g.font = "900 30px Arial"; g.textAlign = "center"; g.fillText("\u20B1", 0, -42); g.restore(); }
+    }
+    else if (p === "cherries") { // branch of ripe coffee cherries (ep4)
+        limb(g, [[x, y + 16], [x + 26 * side, y - 78]], 8);
+        g.fillStyle = "#3f7a44";
+        for (const [lx, ly, r] of [[6, -66, 30], [40, -88, 26]]) { g.beginPath(); g.ellipse(x + lx * side, y + ly, r, r * 0.45, -0.5 * side, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        for (const [cx2, cy2] of [[-16, -34], [14, -46], [38, -30], [2, -12], [30, -62]]) {
+            g.fillStyle = "#c92a2a"; g.beginPath(); g.arc(x + cx2 * side, y + cy2, 17, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.fillStyle = "rgba(255,255,255,0.75)"; g.beginPath(); g.arc(x + cx2 * side - 6, y + cy2 - 6, 5, 0, Math.PI * 2); g.fill(); }
+    }
+    else if (p === "sandok") { // long wooden ladle for roasting (ep4)
+        limb(g, [[x, y], [x - 88 * side, y + 118]], 13);
+        g.fillStyle = "#a87f52"; g.beginPath(); g.ellipse(x - 104 * side, y + 132, 34, 20, -0.6 * side, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = "#5a3a22"; g.beginPath(); g.ellipse(x - 104 * side, y + 128, 24, 12, -0.6 * side, 0, Math.PI * 2); g.fill();
+    }
+    else if (p === "beansack") { // small sack of coffee beans (ep4)
+        g.fillStyle = "#b8a27a"; g.beginPath();
+        g.moveTo(x - 40, y - 30); g.quadraticCurveTo(x - 62, y + 50, x - 38, y + 96);
+        g.quadraticCurveTo(x, y + 112, x + 38, y + 96); g.quadraticCurveTo(x + 62, y + 50, x + 40, y - 30);
+        g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = "#6e4a2a";
+        for (const [bx2, by2] of [[-24, -34], [0, -42], [24, -34], [-12, -24], [12, -24]]) {
+            g.beginPath(); g.ellipse(x + bx2, y + by2, 14, 10, 0.5, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    }
+}
+
+// ---- musang / alamid (Asian palm civet, ep4): side profile, long ringed tail,
+// pointed snout, dark face mask, round ears, spots. Pose: walk, eat, sniff, sad, dir (-1 flips).
+function drawMusang(g, s, p) {
+    g.clearRect(0, 0, 768, 1024);
+    const dir = p.dir ?? 1, walk = p.walk ?? 0, t = p.t ?? 0;
+    const ph = t * 8.5;
+    const bob = walk ? Math.abs(Math.sin(ph)) * 9 : Math.sin(t * 2.2) * 3;
+    const sad = !!p.sad;
+    g.save();
+    g.translate(384, 0); g.scale(dir * (s.height ?? 1), s.height ?? 1); g.translate(-384, 0);
+    const fur = s.fur ?? "#8a7358", dark = "#4a3826", cream = "#e8dcc4";
+    g.lineJoin = "round"; g.lineCap = "round";
+    // tail: long, curving up behind, with dark rings (low + droopy when sad)
+    const tailPts = sad
+        ? [[168, 742], [96, 770], [58, 852], [78, 936]]
+        : [[168, 726], [84, 664 + Math.sin(t * 2.4) * 10], [52, 540], [96, 428 + Math.sin(t * 2.4 + 1) * 12]];
+    // tail with many alternating rings + pale tip
+    const tailCurve = (u) => {
+        const seg = Math.min(tailPts.length - 2, Math.floor(u * (tailPts.length - 1))), v = u * (tailPts.length - 1) - seg;
+        const [x0, y0] = tailPts[seg], [x1, y1] = tailPts[seg + 1];
+        const cxp = (x0 + x1) / 2 - 18, cyp = (y0 + y1) / 2;
+        return [(1 - v) * (1 - v) * x0 + 2 * (1 - v) * v * cxp + v * v * x1, (1 - v) * (1 - v) * y0 + 2 * (1 - v) * v * cyp + v * v * y1];
+    };
+    for (let i = 0; i < 14; i++) {
+        const [ax, ay] = tailCurve(i / 14), [bx, by2] = tailCurve((i + 1) / 14);
+        g.strokeStyle = i === 13 ? cream : i % 2 ? dark : fur; g.lineWidth = 56 - i * 2.6;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by2); g.stroke();
+    }
+    g.strokeStyle = "rgba(255,244,220,0.35)"; g.lineWidth = 10;
+    g.beginPath(); const [tx0, ty0] = tailCurve(0.08); g.moveTo(tx0 - 8, ty0 - 14);
+    for (let i = 2; i <= 12; i++) { const [px, py] = tailCurve(i / 14); g.lineTo(px - 8, py - 14); } g.stroke();
+    g.strokeStyle = INK; g.lineWidth = 5;
+    // legs (far pair darker, near pair fur) with walk swing
+    const legX = [252, 330, 468, 542];
+    legX.forEach((lx, i) => {
+        const far = i % 2 === 0;
+        const sw = walk ? Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * 44 : 0;
+        const lift = walk ? Math.max(0, Math.cos(ph + (i === 0 || i === 3 ? 0 : Math.PI))) * 20 : 0;
+        const fx = lx + sw, fy = 986 - lift;
+        limb(g, [[lx, 800 - bob], [(lx + fx) / 2 + sw * 0.2, 900], [fx, fy]], 34);
+        g.fillStyle = far ? dark : fur;
+        g.beginPath(); g.ellipse(fx + 14, fy + 4, 30, 14, 0, 0, Math.PI * 2); g.fill();
+        g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        g.lineWidth = 4; // toe lines
+        for (const to of [-8, 4, 16]) { g.beginPath(); g.moveTo(fx + 14 + to, fy - 4); g.lineTo(fx + 18 + to, fy + 8); g.stroke(); }
+    });
+    // body
+    const by = 742 - bob;
+    const furGrad = g.createLinearGradient(0, by - 120, 0, by + 120);
+    furGrad.addColorStop(0, "#a68a68"); furGrad.addColorStop(0.45, fur); furGrad.addColorStop(1, "#6e5840");
+    g.fillStyle = furGrad; g.lineWidth = 9; g.strokeStyle = INK;
+    g.beginPath(); g.ellipse(382, by, 238, 112, -0.04, 0, Math.PI * 2); g.fill(); g.stroke();
+    // rim light along the back + fur strokes
+    g.strokeStyle = "rgba(255,238,200,0.75)"; g.lineWidth = 9;
+    g.beginPath(); g.ellipse(382, by - 4, 228, 104, -0.04, Math.PI * 1.12, Math.PI * 1.78); g.stroke();
+    g.strokeStyle = "rgba(58,42,28,0.4)"; g.lineWidth = 4;
+    for (let i = 0; i < 26; i++) {
+        const fx2 = 205 + (i * 67) % 350, fy2 = by - 78 + ((i * 41) % 130);
+        g.beginPath(); g.moveTo(fx2, fy2); g.quadraticCurveTo(fx2 + 16, fy2 + 7, fx2 + 34, fy2 + 3); g.stroke();
+    }
+    g.fillStyle = cream; // belly
+    g.beginPath(); g.ellipse(396, by + 58, 178, 58, 0, 0, Math.PI); g.fill();
+    g.fillStyle = "rgba(74,56,38,0.55)"; // spots / stripes on back
+    for (const [sx2, sy2, r] of [[268, -58, 26], [348, -78, 30], [432, -66, 26], [308, -18, 20], [398, -26, 22], [486, -34, 20], [228, -24, 17], [382, -92, 21], [512, -62, 17], [452, 6, 16], [282, 14, 15]]) {
+        g.beginPath(); g.ellipse(sx2, by + sy2, r, r * 0.62, 0.4, 0, Math.PI * 2); g.fill();
+    }
+    // head: bobbing down when eating / sniffing
+    const eatBob = p.eat ? (Math.sin(t * 7) * 0.5 + 0.5) * 46 : 0;
+    const sniffBob = p.sniff ? 66 + Math.sin(t * 5) * 14 : 0;
+    const hx2 = 598 + (p.sniff ? 26 : 0), hy2 = 672 - bob + eatBob + sniffBob + (sad ? 34 : 0);
+    g.fillStyle = cream; // pale chest
+    g.beginPath(); g.ellipse(552, by + 34, 62, 66, 0.35, 0, Math.PI * 2); g.fill();
+    // ear (droops when sad)
+    g.fillStyle = fur; g.lineWidth = 8;
+    g.beginPath(); g.ellipse(hx2 - 52, hy2 - 74 + (sad ? 26 : 0), 40, sad ? 26 : 42, sad ? -0.7 : -0.25, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#c89a8a";
+    g.beginPath(); g.ellipse(hx2 - 52, hy2 - 70 + (sad ? 26 : 0), 20, sad ? 13 : 23, sad ? -0.7 : -0.25, 0, Math.PI * 2); g.fill();
+    if (!sad) { g.strokeStyle = dark; g.lineWidth = 5; // ear tuft
+        for (const a of [-0.5, -0.15, 0.2]) { g.beginPath(); g.moveTo(hx2 - 66, hy2 - 108); g.lineTo(hx2 - 66 + Math.sin(a) * 34, hy2 - 108 - Math.cos(a) * 30); g.stroke(); } }
+    // skull + pointed snout
+    g.fillStyle = fur; g.lineWidth = 9;
+    g.beginPath(); g.ellipse(hx2, hy2, 92, 84, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(hx2 + 34, hy2 - 34);
+    g.quadraticCurveTo(hx2 + 128, hy2 + 2, hx2 + 142, hy2 + 34);
+    g.quadraticCurveTo(hx2 + 96, hy2 + 66, hx2 + 30, hy2 + 58);
+    g.closePath(); g.fill(); g.stroke();
+    // dark civet mask over eyes + snout bridge
+    g.fillStyle = dark;
+    g.beginPath(); g.ellipse(hx2 + 30, hy2 - 8, 62, 44, 0.25, 0, Math.PI * 2); g.fill();
+    g.fillStyle = cream; // pale muzzle
+    g.beginPath(); g.ellipse(hx2 + 92, hy2 + 40, 46, 30, 0.15, 0, Math.PI * 2); g.fill();
+    // nose + mouth (chewing when eating)
+    g.fillStyle = "#241a12";
+    g.beginPath(); g.ellipse(hx2 + 138, hy2 + 30, 17, 13, 0.3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    g.beginPath(); g.ellipse(hx2 + 132, hy2 + 24, 6, 4, 0.3, 0, Math.PI * 2); g.fill();
+    const chew = p.eat ? Math.abs(Math.sin(t * 7)) * 15 : 0;
+    g.strokeStyle = INK; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(hx2 + 128, hy2 + 52);
+    g.quadraticCurveTo(hx2 + 92, hy2 + 62 + chew, hx2 + 58, hy2 + 56); g.stroke();
+    if (p.eat) { // red cherries at the mouth
+        for (const [cx3, cy3] of [[118, 66], [88, 80]]) {
+            g.fillStyle = "#c92a2a"; g.lineWidth = 5;
+            g.beginPath(); g.arc(hx2 + cx3, hy2 + cy3, 19, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.arc(hx2 + cx3 - 7, hy2 + cy3 - 7, 6, 0, Math.PI * 2); g.fill();
+        }
+        g.fillStyle = "#3f7a44"; g.beginPath(); g.ellipse(hx2 + 104, hy2 + 44, 26, 11, -0.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    // eye: big + shiny at night; half / sad in cage
+    const blink = (t % 3.9) < 0.12;
+    if (blink || sad) {
+        g.strokeStyle = INK; g.lineWidth = 7; g.beginPath();
+        g.moveTo(hx2 + 6, hy2 - 16); g.quadraticCurveTo(hx2 + 30, hy2 - 6, hx2 + 54, hy2 - 16); g.stroke();
+        if (sad) { g.lineWidth = 7; g.beginPath(); g.moveTo(hx2 + 2, hy2 - 52); g.lineTo(hx2 + 52, hy2 - 38); g.stroke(); }
+    } else {
+        g.fillStyle = "#fff"; g.lineWidth = 6; g.strokeStyle = INK;
+        g.beginPath(); g.arc(hx2 + 30, hy2 - 14, 25, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = "#241a12"; g.beginPath(); g.arc(hx2 + 38, hy2 - 12, 13, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#ffe9a8"; g.beginPath(); g.arc(hx2 + 44, hy2 - 20, 7, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(hx2 + 30, hy2 - 4, 3.5, 0, Math.PI * 2); g.fill();
+    }
+    // whiskers
+    g.strokeStyle = "rgba(40,30,20,0.75)"; g.lineWidth = 4;
+    for (const dy of [-10, -2, 8, 20, 30]) { g.beginPath(); g.moveTo(hx2 + 108, hy2 + 38 + dy * 0.4); g.quadraticCurveTo(hx2 + 168, hy2 + 30 + dy, hx2 + 214, hy2 + 20 + dy * 1.6); g.stroke(); }
+    g.restore();
 }
 // Draws one character into a 768 x 1024 canvas (room for pointing arms); feet stand on y = 1000.
 function drawToon(g, s, p) {
+    if (s.species === "musang") { drawMusang(g, s, p); return; }
     g.clearRect(0, 0, 768, 1024);
     const H = 940 * (s.height ?? 1), cx = 384, ground = 1000;
     const W = s.wide ?? 1;
@@ -436,6 +605,20 @@ function drawToon(g, s, p) {
                 hx2 = cx + side * 18;
                 hy = sy + L * 0.25;
                 break;
+
+            case "stir": { // circular stirring (roasting / washing)
+                const a2 = p.t * 6 + (side < 0 ? Math.PI : 0);
+                ex = sx + side * 56; ey = sy + L * 0.45;
+                hx2 = cx + side * 66 + Math.cos(a2) * 34; hy = sy + L * 0.82 + Math.sin(a2) * 20; break; }
+            case "scrub": // both hands scrubbing in a basin
+                ex = sx + side * 48; ey = sy + L * 0.5;
+                hx2 = cx + side * 52 + Math.sin(p.t * 10 + side * 2) * 26; hy = sy + L * 0.98; break;
+            case "pick": // reaching down to pick up, bobbing
+                ex = sx + side * 62; ey = sy + L * 0.55;
+                hx2 = sx + side * 92; hy = sy + L * 1.16 + Math.sin(p.t * 3.2) * 20; break;
+            case "feed": // offering food forward
+                ex = sx + side * 58; ey = sy + L * 0.4;
+                hx2 = sx + side * 122; hy = sy + L * 0.5 + Math.sin(p.t * 2.6) * 8; break;
             default:
                 ex = sx + side * 18 + swing * 0.3;
                 ey = sy + L * 0.5;
@@ -445,7 +628,7 @@ function drawToon(g, s, p) {
         return { sx, sy, ex, ey, hx: hx2, hy };
     };
     const aL = arm(-1, p.armL ?? "down"), aR = arm(1, p.armR ?? "down");
-    const front = (a) => ["hold", "cross", "drink", "warm", "phone", "reach"].includes(a);
+    const front = (a) => ["hold", "cross", "drink", "warm", "phone", "reach", "stir", "scrub", "pick", "feed"].includes(a);
     const drawArm = (A) => { limb(g, [[A.sx, A.sy], [A.ex, A.ey], [A.hx, A.hy]]); };
     if (!front(p.armL ?? "down")) {
         drawArm(aL);
@@ -692,6 +875,12 @@ function drawToon(g, s, p) {
             g.fill();
             g.stroke();
         }
+    }
+    if (s.detail) { // ep4 beautify: soft blush + nose (opt-in, other episodes unchanged)
+        g.fillStyle = "rgba(240,150,140,0.4)";
+        for (const side of [-1, 1]) { g.beginPath(); g.ellipse(hx + side * headR * 0.58, headY + headR * 0.3, headR * 0.2, headR * 0.13, 0, 0, Math.PI * 2); g.fill(); }
+        g.strokeStyle = "rgba(90,60,40,0.8)"; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(hx + 2, headY + headR * 0.12); g.quadraticCurveTo(hx + 10, headY + headR * 0.26, hx, headY + headR * 0.3); g.stroke();
     }
     // mouth
     let mouth = p.mouth ?? "smile";

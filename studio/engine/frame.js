@@ -10,13 +10,14 @@ const STYLE = Object.assign({
 Object.assign(CAST, EP.cast || {});
 const SHOTS = EP.shots;
 const BUILDERS = { stage: () => buildStage(), belt: () => buildBelt(), town: () => { buildTown(); }, law: () => buildLaw(), sso: () => buildSSO(), home: () => buildHome(),
-  vault: () => buildVault(), diner: () => buildDiner(), river: () => buildRiver(), office: () => buildOffice(), cabin: () => buildCabin(), moffice: () => buildMOffice(), mhome: () => buildMHome(), mstreet: () => buildMStreet(), mpark: () => buildMPark(), palayan: () => buildPalayan(), palayanday: () => buildPalayanDay(), kubo: () => buildKubo(), albularyo: () => buildAlbularyo() };
+  vault: () => buildVault(), diner: () => buildDiner(), river: () => buildRiver(), office: () => buildOffice(), cabin: () => buildCabin(), moffice: () => buildMOffice(), mhome: () => buildMHome(), mstreet: () => buildMStreet(), mpark: () => buildMPark(), palayan: () => buildPalayan(), palayanday: () => buildPalayanDay(), kubo: () => buildKubo(), albularyo: () => buildAlbularyo(),
+  coffeenight: () => buildCoffee(true), coffeeday: () => buildCoffee(false), forest: () => buildForest(), wash: () => buildWash(), bilad: () => buildBilad(), roast: () => buildRoast(), cafe: () => buildCafe(), cage: () => buildCage(), market: () => buildMarket(), mt: () => buildMt() };
 let built = false;
 function setup() {
   TX.deskL = TX.deskL || woodTex("#6a3a22", "#2a140a", 4); TX.wain = TX.wain || woodTex("#5a321e", "#24120a", 6, true);
   const need = new Set(EP.sets);
   if (need.has("home") || need.has("law")) { /* law textures shared */ }
-  for (const k of ["stage", "belt", "town", "law", "sso", "home", "vault", "diner", "river", "office", "cabin", "moffice", "mhome", "mstreet", "mpark", "palayan", "palayanday", "kubo", "albularyo"]) if (need.has(k)) BUILDERS[k]();
+  for (const k of ["stage", "belt", "town", "law", "sso", "home", "vault", "diner", "river", "office", "cabin", "moffice", "mhome", "mstreet", "mpark", "palayan", "palayanday", "kubo", "albularyo", "coffeenight", "coffeeday", "forest", "wash", "bilad", "roast", "cafe", "cage", "market", "mt"]) if (need.has(k)) BUILDERS[k]();
   if (need.has("town") && EP.townExtras !== false) townExtras();
   buildDeskStuff();
   if (typeof COIN === "undefined" || !COIN) COIN = coinGeo();
