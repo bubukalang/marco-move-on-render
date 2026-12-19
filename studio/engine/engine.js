@@ -175,10 +175,10 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec2 vUV; in vec4 vL; out vec4 o;
 uniform sampler2D uTex, uEmTex; uniform sampler2DShadow uShadow;
 uniform int uUseTex, uUseEm, uMode; // mode 0 lit, 1 unlit-colour (outline), 2 toon billboard, 3 emissive only
-uniform vec3 uColor, uEm, uSunDir, uSunCol, uSky, uGround, uCam, uFog; uniform float uFogD, uFogH, uSpec, uRough, uAlphaTest, uToonLight, uEmK, uShadowK, uSpriteZ;
+uniform vec3 uColor, uEm, uSunDir, uSunCol, uSky, uGround, uCam, uFog; uniform float uFogD, uFogH, uSpec, uRough, uAlphaTest, uToonLight, uEmK, uShadowK, uSpriteZ, uReal;
 float shadow(vec4 L, float bias){
   vec3 p = L.xyz / L.w * 0.5 + 0.5; if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0||p.z>1.0) return 1.0;
-  float s = 0.0; vec2 ts = vec2(1.0/2048.0);
+  float s = 0.0; vec2 ts = vec2(1.0/2048.0) * (1.0 + uReal * 1.6); // realistic: softer PCF penumbra
   for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s += texture(uShadow, vec3(p.xy + vec2(i,j)*ts*1.3, p.z - bias));
   return s / 25.0;
 }
@@ -192,17 +192,34 @@ void main(){
   vec3 N = normalize(vN); vec3 Vd = normalize(uCam - vW);
   if(uMode == 2) N = normalize(vec3(Vd.x, 0.35, Vd.z));
   if(!gl_FrontFacing && uMode != 2) N = -N;
-  float nl = max(dot(N, uSunDir), 0.0);
+  float ndl = dot(N, uSunDir);
+  float nl = max(ndl, 0.0);
+  // realistic: wrap diffuse (soft terminator, skin/foliage feel) blended in
+  float wrap = clamp((ndl + 0.45) / 1.45, 0.0, 1.0); wrap *= wrap;
+  nl = mix(nl, wrap, uReal * 0.55);
   float sh = mix(1.0, shadow(vL, 0.0006 + 0.0012 * (1.0 - nl)), uShadowK);
   vec3 hemi = mix(uGround, uSky, N.y * 0.5 + 0.5);
   vec3 H = normalize(uSunDir + Vd);
   float sp = pow(max(dot(N, H), 0.0), mix(8.0, 90.0, 1.0 - uRough)) * uSpec;
+  // realistic: fresnel rim from sun side + sky env reflection on smooth surfaces
+  float fres = pow(1.0 - max(dot(N, Vd), 0.0), 3.0);
+  float rim = fres * clamp(dot(normalize(vec3(-Vd.x, 0.0, -Vd.z) + vec3(0.0,0.35,0.0)), uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 Rr = reflect(-Vd, N);
+  vec3 envRef = mix(uGround, uSky, clamp(Rr.y * 0.5 + 0.5, 0.0, 1.0)) * (0.25 + 0.75 * pow(max(dot(Rr, uSunDir), 0.0), 6.0));
   vec3 col;
   if(uMode == 2){
     vec3 lit = hemi * 1.25 + uSunCol * (0.55 * sh);
     col = base.rgb * mix(vec3(1.0), lit, uToonLight);
   } else {
     col = base.rgb * (hemi + uSunCol * nl * sh) + uSunCol * sp * sh;
+    if(uReal > 0.0){
+      // AO feel: darken downward faces + near-ground crevices, keep faces (mode 2) untouched
+      float ao = mix(1.0, clamp(0.72 + 0.28 * (N.y * 0.5 + 0.5), 0.0, 1.0), uReal);
+      ao *= mix(1.0, 0.82 + 0.18 * clamp(vW.y / 1.4, 0.0, 1.0), uReal * step(abs(N.y), 0.85));
+      col *= ao;
+      col += uSunCol * rim * 0.16 * uReal * sh;                       // warm rim light
+      col += envRef * fres * (1.0 - uRough) * (0.10 + uSpec * 0.22) * uReal; // glass/chrome/water sheen
+    }
   }
   vec3 em = uEm * uEmK; if(uUseEm == 1) em += pow(texture(uEmTex, vUV).rgb, vec3(2.2)) * uEmK;
   col += em;
@@ -220,12 +237,14 @@ void main(){ vUV = aUV; gl_Position = uLVP * uModel * vec4(aPos, 1.0); }`;
 const QUAD_VS = `#version 300 es
 out vec2 vUV; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV = p; gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }`;
 const SKY_FS = `#version 300 es
-precision highp float; in vec2 vUV; out vec4 o; uniform mat4 uInvVP; uniform vec3 uTop, uMid, uHor, uSunDir, uSunCol; uniform sampler2D uClouds; uniform float uTime;
+precision highp float; in vec2 vUV; out vec4 o; uniform mat4 uInvVP; uniform vec3 uTop, uMid, uHor, uSunDir, uSunCol; uniform sampler2D uClouds; uniform float uTime, uReal;
 void main(){
   vec4 a = uInvVP * vec4(vUV*2.0-1.0, 1.0, 1.0); vec3 d = normalize(a.xyz / a.w - (uInvVP * vec4(vUV*2.0-1.0, -1.0, 1.0)).xyz / (uInvVP * vec4(vUV*2.0-1.0, -1.0, 1.0)).w);
   float y = d.y;
   vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.18, y)); c = mix(c, uTop, smoothstep(0.18, 0.75, y));
   float s = max(dot(d, uSunDir), 0.0); c += uSunCol * (pow(s, 600.0) * 6.0 + pow(s, 12.0) * 0.35 + pow(s, 3.0) * 0.12);
+  if(uReal > 0.0){ c += uSunCol * (pow(s, 90.0) * 0.9 + pow(s, 6.0) * 0.22) * uReal; // sun glow halo
+    c = mix(c, uHor * 1.04, smoothstep(0.16, -0.02, y) * 0.55 * uReal); }          // horizon haze band
   // painted clouds on a dome
   if(y > 0.0){ vec2 uv = d.xz / (y + 0.12) * 0.22 + vec2(uTime * 0.004, 0.0); vec4 cl = texture(uClouds, uv); c = mix(c, pow(cl.rgb, vec3(2.2)) * 1.0, cl.a * smoothstep(0.0, 0.08, y) * 0.9); }
   o = vec4(pow(c, vec3(2.2)), 1.0);
@@ -258,7 +277,7 @@ precision highp float; in vec2 vUV; out vec4 o; uniform sampler2D uC; uniform ve
 void main(){ float w[7] = float[](0.1964,0.1748,0.1210,0.0656,0.0278,0.0092,0.0024); vec3 c = texture(uC, vUV).rgb * w[0];
   for(int i=1;i<7;i++){ c += texture(uC, vUV + uDir*float(i)).rgb * w[i]; c += texture(uC, vUV - uDir*float(i)).rgb * w[i]; } o = vec4(c, 1.0); }`;
 const FINAL_FS = `#version 300 es
-precision highp float; in vec2 vUV; out vec4 o; uniform sampler2D uC, uB; uniform vec2 uPx; uniform float uBloom, uSat, uVig, uGrain, uTime, uExp; uniform vec3 uShadowTint, uHiTint;
+precision highp float; in vec2 vUV; out vec4 o; uniform sampler2D uC, uB; uniform vec2 uPx; uniform float uBloom, uSat, uVig, uGrain, uTime, uExp, uReal; uniform vec3 uShadowTint, uHiTint;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*13.1) * 43758.5453); }
 void main(){
@@ -271,6 +290,8 @@ void main(){
   c = mix(vec3(l), c, uSat);
   c = mix(c, c * uShadowTint * 1.6, (1.0 - smoothstep(0.0, 0.45, l)) * 0.35);
   c = mix(c, c * uHiTint, smoothstep(0.55, 1.0, l) * 0.25);
+  if(uReal > 0.0){ vec3 sc = c * c * (3.0 - 2.0 * c); c = mix(c, sc, 0.32 * uReal); // gentle filmic S-curve
+    c *= mix(vec3(1.0), vec3(1.045, 1.0, 0.945), uReal); }                        // warm sunlight grade
   vec2 q = vUV - 0.5; q.x *= 0.75; c *= 1.0 - uVig * smoothstep(0.25, 0.85, length(q) * 1.25);
   c += (hash(vUV * 1000.0) - 0.5) * uGrain;
   o = vec4(c, 1.0);
@@ -341,7 +362,7 @@ function renderFrame(S) {
   gl.useProgram(R.sky.p);
   gl.uniformMatrix4fv(R.sky.u.uInvVP, false, M4.invert(VP));
   gl.uniform3fv(R.sky.u.uTop, E.skyTop); gl.uniform3fv(R.sky.u.uMid, E.skyMid); gl.uniform3fv(R.sky.u.uHor, E.skyHor);
-  gl.uniform3fv(R.sky.u.uSunDir, L); gl.uniform3fv(R.sky.u.uSunCol, E.sunSky); gl.uniform1f(R.sky.u.uTime, S.t);
+  gl.uniform3fv(R.sky.u.uSunDir, L); gl.uniform3fv(R.sky.u.uSunCol, E.sunSky); gl.uniform1f(R.sky.u.uTime, S.t); gl.uniform1f(R.sky.u.uReal, S.post.realistic || 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, E.clouds); gl.uniform1i(R.sky.u.uClouds, 0);
   gl.bindVertexArray(R.quadVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
@@ -349,7 +370,7 @@ function renderFrame(S) {
   const m = R.main; gl.useProgram(m.p);
   gl.uniformMatrix4fv(m.u.uVP, false, VP); gl.uniformMatrix4fv(m.u.uLVP, false, LVP);
   gl.uniform3fv(m.u.uSunDir, L); gl.uniform3fv(m.u.uSunCol, E.sunCol); gl.uniform3fv(m.u.uSky, E.hemiSky); gl.uniform3fv(m.u.uGround, E.hemiGround);
-  gl.uniform3fv(m.u.uCam, S.cam.pos); gl.uniform3fv(m.u.uFog, E.fog); gl.uniform1f(m.u.uFogD, E.fogD); gl.uniform1f(m.u.uFogH, E.fogH);
+  gl.uniform3fv(m.u.uCam, S.cam.pos); gl.uniform3fv(m.u.uFog, E.fog); gl.uniform1f(m.u.uFogD, E.fogD); gl.uniform1f(m.u.uFogH, E.fogH); gl.uniform1f(m.u.uReal, S.post.realistic || 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.shadowTex); gl.uniform1i(m.u.uShadow, 2);
   const draw = (it, outline) => {
     const mt = it.mat;
@@ -405,7 +426,7 @@ function renderFrame(S) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.dofTex); gl.uniform1i(R.final.u.uC, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.bloomA); gl.uniform1i(R.final.u.uB, 1);
   gl.uniform2f(R.final.u.uPx, 1 / R.SW * 1.5, 1 / R.SH * 1.5);
-  gl.uniform1f(R.final.u.uBloom, pp.bloom); gl.uniform1f(R.final.u.uSat, pp.sat); gl.uniform1f(R.final.u.uVig, pp.vig); gl.uniform1f(R.final.u.uGrain, pp.grain); gl.uniform1f(R.final.u.uTime, S.t); gl.uniform1f(R.final.u.uExp, pp.exposure);
+  gl.uniform1f(R.final.u.uReal, pp.realistic || 0); gl.uniform1f(R.final.u.uBloom, pp.bloom); gl.uniform1f(R.final.u.uSat, pp.sat); gl.uniform1f(R.final.u.uVig, pp.vig); gl.uniform1f(R.final.u.uGrain, pp.grain); gl.uniform1f(R.final.u.uTime, S.t); gl.uniform1f(R.final.u.uExp, pp.exposure);
   gl.uniform3fv(R.final.u.uShadowTint, pp.shadowTint); gl.uniform3fv(R.final.u.uHiTint, pp.hiTint);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

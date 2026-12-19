@@ -494,14 +494,27 @@ function drawMusang(g, s, p) {
 function drawToon(g, s, p) {
     if (s.species === "musang") { drawMusang(g, s, p); return; }
     g.clearRect(0, 0, 768, 1024);
-    const H = 940 * (s.height ?? 1), cx = 384, ground = 1000;
+    const H = 940 * (s.height ?? 1), cx = 384;
+    // Body motions (Daniel 2026-12-19): walk, run (takbo), jump (talon), sit (upo),
+    // stand (tayo), get up (bangon), lie down (higa). Usage: pose {run:1},
+    // {jump:u}, {act:"upo"|"tayo"|"bangon"|"higa", actU:u}, {lie:1}, {sit:true}.
+    const actU = Math.max(0, Math.min(1, p.actU ?? 0)), actE = actU * actU * (3 - 2 * actU);
+    const lieAmt = p.lie ? 1 : p.act === "higa" ? actE : p.act === "bangon" ? 1 - actE : 0;
+    const jumpU = p.jump == null ? null : Math.max(0, Math.min(1, p.jump));
+    const jumpH = jumpU == null ? 0 : Math.sin(jumpU * Math.PI) * 270;
+    const ground = 1000 - jumpH;
+    if (lieAmt > 0.001) { // rotate whole body down onto the banig/bed, scaled to fit billboard
+        g.save(); g.translate(cx + 250 * lieAmt, 965); g.rotate(-1.32 * lieAmt);
+        const ls = 1 - 0.27 * lieAmt; g.scale(ls, ls); g.translate(-cx, -1000);
+    }
     const W = s.wide ?? 1;
-    const walk = p.walk ?? 0, ph = p.t * 7.5 * (walk || 1);
-    const bob = walk ? Math.abs(Math.sin(ph)) * 10 : Math.sin(p.t * 2.2) * 3;
+    const run = p.run ?? 0, walk = (p.walk ?? 0) || run, ph = p.t * (run ? 11.5 : 7.5) * (walk || 1);
+    const bob = walk ? Math.abs(Math.sin(ph)) * (run ? 24 : 10) : Math.sin(p.t * 2.2) * 3;
     const shiverX = p.shiver ? Math.sin(p.t * 60) * 3 : 0;
-    const sit = !!p.sit;
+    const sitAmt = p.sit ? 1 : p.act === "upo" ? actE : p.act === "tayo" ? 1 - actE : p.act === "bangon" ? Math.sin(actU * Math.PI) * 0.85 : 0;
+    const sit = sitAmt > 0.5;
     const headR = H * 0.16;
-    const legLen = sit ? H * 0.2 : H * 0.34;
+    const legLen = H * (0.34 - 0.14 * sitAmt);
     const hipY = ground - legLen - bob * 0.3;
     const torsoH = H * 0.3, torsoW = H * 0.22 * W;
     const torsoTop = hipY - torsoH + 12;
@@ -512,13 +525,19 @@ function drawToon(g, s, p) {
     const legSpread = torsoW * 0.22;
     for (const side of [-1, 1]) {
         const sw = walk ? Math.sin(ph + (side > 0 ? Math.PI : 0)) : 0;
-        const fx = cx + side * legSpread + sw * 46, fy = ground - (walk ? Math.max(0, Math.cos(ph + (side > 0 ? Math.PI : 0))) * 18 : 0);
-        if (sit) {
-            const kx = cx + side * legSpread + 60, ky = hipY + 6;
-            limb(g, [[cx + side * legSpread, hipY - 4], [kx, ky], [kx + 6, ground - 6]]);
+        const fx = cx + side * legSpread + sw * (run ? 86 : 46), fy = ground - (walk ? Math.max(0, Math.cos(ph + (side > 0 ? Math.PI : 0))) * (run ? 46 : 18) : 0);
+        if (jumpU != null && jumpH > 30) { // talon: knees tucked in the air
+            const kx = cx + side * legSpread + 54, ky = hipY + 66;
+            limb(g, [[cx + side * legSpread, hipY - 4], [kx, ky], [kx - 26, ky + 92]]);
+            g.fillStyle = INK; g.beginPath(); g.ellipse(kx - 8, ky + 96, 24, 11, 0, 0, Math.PI * 2); g.fill();
+        }
+        else if (sitAmt > 0.03) { // upo/tayo: knees bend as hips lower
+            const kx = cx + side * legSpread + 60 * sitAmt, ky = hipY + 6;
+            const sfx = (cx + side * legSpread) * (1 - sitAmt) + (kx + 6) * sitAmt;
+            limb(g, [[cx + side * legSpread, hipY - 4], [kx, ky], [sfx, ground - 6]]);
             g.fillStyle = INK;
             g.beginPath();
-            g.ellipse(kx + 22, ground - 4, 24, 11, 0, 0, Math.PI * 2);
+            g.ellipse(sfx + 22, ground - 4, 24, 11, 0, 0, Math.PI * 2);
             g.fill();
         }
         else {
@@ -533,7 +552,7 @@ function drawToon(g, s, p) {
     const shY = torsoTop + torsoH * 0.18;
     const arm = (side, a) => {
         const sx = hx + side * torsoW * 0.42, sy = shY;
-        const swing = walk ? Math.sin(ph + (side < 0 ? 0 : Math.PI)) * 40 : Math.sin(p.t * 2.2 + side) * 4;
+        const swing = walk ? Math.sin(ph + (side < 0 ? 0 : Math.PI)) * (run ? 72 : 40) : Math.sin(p.t * 2.2 + side) * 4;
         let ex, ey, hx2, hy;
         const L = H * 0.27;
         switch (a) {
@@ -1292,6 +1311,7 @@ function drawToon(g, s, p) {
             drawArm(A);
             hand(g, A.hx, A.hy);
         }
+    if (lieAmt > 0.001) g.restore();
     return { headTopY: top - headR, headY, hipY };
 }
 // A cartoon horse (side view), drawn in the same ink style. Faces right.

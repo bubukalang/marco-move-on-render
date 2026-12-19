@@ -1879,3 +1879,2467 @@ function buildMt() { // Mt. Matutum: big mountain, coffee bushes, free forest
   SETS.mt = { items: it, env: richSky(envOutdoor("#fff0dc", 1.0)) };
   SETS.mt.env.shadowCenter = [0, 0, 4]; SETS.mt.env.shadowExtent = 15;
 }
+
+// ===== Daniel 2026-12-19: true-to-type vehicles + animated elements =====
+// Vehicles are reusable: vehicleJeep(it,cx,cz,s) etc. Front faces -x (screen
+// right, since +x is screen left). Detailed/readable at phone size: correct
+// silhouette, windows, wheels+hubcaps, lights, chrome, readable signage.
+// Animated elements: set.dyn entries rendered per-frame in frame.js moving():
+// {kind:"fire"|"smoke"|"clouds"|"water", x,y,z,s} — apoy flickers, usok rises,
+// ulap drifts, tubig ripples. Opt-in per set; old episodes unchanged.
+function vBox(it, cx, cz, s, x0, x1, y0, y1, z0, z1, col, extra = {}) {
+  const g = new Geo(); g.box(cx + Math.min(x0, x1) * s, cx + Math.max(x0, x1) * s, y0 * s, y1 * s, cz + Math.min(z0, z1) * s, cz + Math.max(z0, z1) * s);
+  addTo(it, g, { color: hx(col), outline: 0.012, ...extra });
+}
+function vCyl(it, cx, cz, s, dx, y, dz, r, h, axis, col, extra = {}) {
+  const g = new Geo(); g.cyl([cx + dx * s, y * s, cz + dz * s], r * s, h * s, axis, 22);
+  addTo(it, g, { color: hx(col), outline: 0.01, ...extra });
+}
+function vEll(it, cx, cz, s, dx, y, dz, rx, ry, rz, col, extra = {}) {
+  const g = new Geo(); g.ellip([cx + dx * s, y * s, cz + dz * s], [rx * s, ry * s, rz * s], 16);
+  addTo(it, g, { color: hx(col), outline: 0.01, ...extra });
+}
+let _tubeMesh = null;
+function vTube(it, cx, cz, s, a, b, r, col) { // tube between [dx,y,dz] points (bike/motor frames, bangka poles)
+  if (!_tubeMesh) { const g = new Geo(); g.cyl([0, 0, 0], 1, 1, "y", 12); _tubeMesh = mesh(g); }
+  const A = [cx + a[0] * s, a[1] * s, cz + a[2] * s], B = [cx + b[0] * s, b[1] * s, cz + b[2] * s];
+  const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], len = Math.hypot(dx, dy, dz) || 0.01;
+  const rz = Math.atan2(-dx, dy), rx = Math.atan2(dz, Math.hypot(dx, dy));
+  it.push({ mesh: _tubeMesh, model: M4.trs([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], 0, [r * s, len, r * s], rx, rz), mat: { color: hx(col), outline: 0.008 } });
+}
+function vWheel(it, cx, cz, s, dx, r, dz = -0.58) {
+  vCyl(it, cx, cz, s, dx, r, dz, r, 0.2, "z", "#1c1c22");
+  vCyl(it, cx, cz, s, dx, r, dz - 0.1, r * 0.55, 0.05, "z", "#c8ccd4", { spec: 0.9 });
+  vCyl(it, cx, cz, s, dx, r, dz - 0.13, r * 0.2, 0.05, "z", "#8a8f9a", { spec: 0.9 });
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; vEll(it, cx, cz, s, dx + Math.cos(a) * r * 0.36, r + Math.sin(a) * r * 0.36, dz - 0.14, r * 0.1, r * 0.1, 0.03, "#5a5e68"); }
+}
+function vSign(it, cx, cz, s, dx, y, dz, w, h, lines, bg, fg) {
+  const tex = signTex(lines, bg, fg, 1024, Math.round(1024 * h / w));
+  addTo(it, picQuad(cx + dx * s, y * s, cz + dz * s, w * s, h * s), { tex, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+}
+function vehicleJeep(it, cx, cz, s = 0.82) { // Philippine jeepney: long body, open windows, hood, chrome grille
+  // passenger cabin (rear, +x) and hood (front, -x)
+  vBox(it, cx, cz, s, -1.05, 2.55, 0.42, 1.02, -0.56, 0.56, "#c8322c");           // lower body red
+  vBox(it, cx, cz, s, -1.05, 2.55, 0.78, 1.02, -0.58, -0.54, "#2a6ac8");          // blue side stripe
+  vBox(it, cx, cz, s, -1.05, 2.55, 0.5, 0.68, -0.58, -0.54, "#f2a81e");           // gold stripe
+  vBox(it, cx, cz, s, -0.95, 2.5, 1.02, 1.78, -0.52, 0.52, "#20303e");           // open-window band (dark interior)
+  for (let i = 0; i < 7; i++) vBox(it, cx, cz, s, -0.9 + i * 0.56, -0.78 + i * 0.56, 1.02, 1.8, -0.57, -0.5, "#e8e2d4"); // window pillars
+  for (let i = 0; i < 5; i++) vEll(it, cx, cz, s, -0.35 + i * 0.58, 1.32, -0.34, 0.17, 0.2, 0.14, ["#c98a5e", "#a86a42", "#e0aa7a", "#8a5a38", "#d89a6a"][i]); // passenger heads
+  vBox(it, cx, cz, s, -1.15, 2.65, 1.8, 1.98, -0.62, 0.62, "#e8e2d4");           // roof
+  vBox(it, cx, cz, s, -1.15, 2.65, 1.92, 1.98, -0.64, -0.58, "#c8322c");         // roof trim
+  vSign(it, cx, cz, s, -0.55, 2.18, -0.3, 1.9, 0.34, [["CUBAO - QUIAPO", 100, 0.52]], "#f4ecd8", "#b8322c"); // route sign
+  vBox(it, cx, cz, s, -1.45, -1.38, 1.95, 2.38, -0.2, -0.1, "#8a8f9a");        // sign posts
+  vBox(it, cx, cz, s, 0.35, 0.42, 1.95, 2.38, -0.2, -0.1, "#8a8f9a");
+  vSign(it, cx, cz, s, 0.62, 0.88, -0.6, 1.55, 0.3, [["SAN ISIDRO", 125, 0.52]], "#f2a81e", "#7a1e1e"); // side name
+  // hood + front
+  vBox(it, cx, cz, s, -2.55, -1.05, 0.45, 1.08, -0.5, 0.5, "#c8322c");
+  vBox(it, cx, cz, s, -2.55, -1.05, 1.08, 1.16, -0.52, 0.52, "#e8e2d4");
+  vBox(it, cx, cz, s, -2.62, -2.52, 0.42, 1.1, -0.5, 0.5, "#c8ccd4", { spec: 0.9 }); // chrome grille face
+  for (let i = 0; i < 6; i++) vBox(it, cx, cz, s, -2.66, -2.62, 0.5, 1.04, -0.42 + i * 0.15, -0.36 + i * 0.15, "#6a6e78", { spec: 0.8 });
+  vCyl(it, cx, cz, s, -2.6, 0.92, -0.38, 0.15, 0.1, "x", "#fff2c8", { em: lin("#ffe9a8", 0.9) }); // headlights
+  vCyl(it, cx, cz, s, -2.6, 0.92, 0.38, 0.15, 0.1, "x", "#fff2c8", { em: lin("#ffe9a8", 0.9) });
+  vBox(it, cx, cz, s, -2.72, -2.58, 0.3, 0.44, -0.58, 0.58, "#c8ccd4", { spec: 0.9 }); // bumper
+  vBox(it, cx, cz, s, -1.2, -1.02, 1.16, 1.8, -0.52, 0.52, "#9fc4dc", { spec: 0.7 });  // windshield
+  vBox(it, cx, cz, s, -1.28, -1.18, 1.42, 1.66, -0.72, -0.6, "#2a2e36");              // side mirror
+  vBox(it, cx, cz, s, 2.5, 2.62, 0.42, 1.78, -0.5, 0.5, "#20303e");                    // rear open entrance
+  vBox(it, cx, cz, s, 2.55, 2.85, 0.28, 0.4, -0.45, 0.45, "#8a8f9a");                 // rear step
+  vWheel(it, cx, cz, s, -1.85, 0.42); vWheel(it, cx, cz, s, 1.75, 0.42);
+  vBox(it, cx, cz, s, -2.35, -1.35, 0.78, 0.9, -0.62, -0.5, "#8a2020");                // fenders
+  vBox(it, cx, cz, s, 1.25, 2.25, 0.78, 0.9, -0.62, -0.5, "#8a2020");
+}
+function vehicleTricycle(it, cx, cz, s = 0.95) { // motorcycle + sidecar, TODA sign
+  // motorcycle (front -x)
+  vWheel(it, cx, cz, s, -1.25, 0.34, 0.18); vWheel(it, cx, cz, s, 0.75, 0.34, 0.18);
+  vTube(it, cx, cz, s, [-1.25, 0.34, 0.18], [-0.95, 1.05, 0.18], 0.045, "#3a3e46");   // fork
+  vTube(it, cx, cz, s, [-0.95, 1.05, 0.02], [-0.88, 1.12, 0.36], 0.04, "#2a2e36");    // handlebar
+  vCyl(it, cx, cz, s, -1.08, 0.92, 0.18, 0.11, 0.09, "x", "#fff2c8", { em: lin("#ffe9a8", 0.8) }); // headlight
+  vEll(it, cx, cz, s, -0.45, 0.88, 0.18, 0.42, 0.2, 0.2, "#2a6ac8");                  // fuel tank
+  vBox(it, cx, cz, s, -0.05, 0.72, 0.88, 1.0, 0.02, 0.34, "#2a2e36");                 // seat
+  vBox(it, cx, cz, s, -0.35, 0.35, 0.38, 0.72, 0.02, 0.34, "#5a5e68", { spec: 0.6 }); // engine
+  vTube(it, cx, cz, s, [0.1, 0.42, 0.3], [0.95, 0.5, 0.3], 0.055, "#c8ccd4");          // exhaust
+  vBox(it, cx, cz, s, -1.55, -0.95, 0.62, 0.72, 0.06, 0.3, "#2a6ac8");                // front fender
+  // sidecar (camera side, -z): cabin with roof, windshield, open window
+  vBox(it, cx, cz, s, -0.85, 0.95, 0.32, 0.95, -0.95, -0.18, "#e87a2a");
+  vBox(it, cx, cz, s, -0.85, 0.95, 0.62, 0.8, -0.97, -0.93, "#2a6ac8");
+  vBox(it, cx, cz, s, -0.7, 0.85, 0.95, 1.5, -0.9, -0.24, "#20303e");                 // window band
+  for (const px of [-0.7, 0.05, 0.78]) vBox(it, cx, cz, s, px, px + 0.1, 0.95, 1.52, -0.93, -0.86, "#e8e2d4");
+  vEll(it, cx, cz, s, 0.38, 1.18, -0.55, 0.17, 0.2, 0.15, "#c98a5e");                  // passenger head
+  vBox(it, cx, cz, s, -0.95, -0.82, 0.95, 1.52, -0.92, -0.22, "#9fc4dc", { spec: 0.7 }); // windshield
+  vBox(it, cx, cz, s, -0.95, 1.05, 1.52, 1.66, -1.0, -0.14, "#c8322c");               // roof
+  vSign(it, cx, cz, s, -0.18, 0.5, -0.98, 0.95, 0.3, [["TODA 07", 150, 0.52]], "#f4ecd8", "#1e4a2e");
+  vWheel(it, cx, cz, s, 0.55, 0.3, -0.92);
+  vTube(it, cx, cz, s, [-0.2, 0.45, 0.1], [-0.2, 0.45, -0.5], 0.04, "#3a3e46");       // sidecar struts
+  vTube(it, cx, cz, s, [0.6, 0.45, 0.1], [0.6, 0.45, -0.5], 0.04, "#3a3e46");
+}
+function vehicleBangka(it, cx, cz, s = 0.9) { // outrigger boat on water (y=0 waterline)
+  const hull = new Geo(); // tapered hull, bow at -x
+  hull.hexa([[cx - 2.5 * s, 0.55 * s, cz], [cx - 2.5 * s, 0.55 * s, cz], [cx + 2.3 * s, 0.5 * s, cz - 0.42 * s], [cx + 2.3 * s, 0.5 * s, cz + 0.42 * s],
+             [cx - 2.1 * s, 0.95 * s, cz - 0.3 * s], [cx - 2.1 * s, 0.95 * s, cz + 0.3 * s], [cx + 2.3 * s, 0.95 * s, cz - 0.48 * s], [cx + 2.3 * s, 0.95 * s, cz + 0.48 * s]]);
+  addTo(it, hull, { color: hx("#3598d8"), outline: 0.014 });
+  vBox(it, cx, cz, s, -2.15, 2.32, 0.88, 1.0, -0.5, -0.42, "#f2a81e");                 // gunwale stripe
+  vBox(it, cx, cz, s, -2.05, 2.3, 0.48, 0.88, -0.5, -0.43, "#2a8ac8");                 // blue hull side
+  vEll(it, cx, cz, s, -2.35, 0.72, 0, 0.55, 0.24, 0.3, "#2a8ac8");                     // pointed bow
+  vBox(it, cx, cz, s, -1.9, 2.25, 0.72, 0.9, -0.44, 0.44, "#8a5c34");                  // deck
+  for (const px of [-1.2, -0.2, 0.8]) vBox(it, cx, cz, s, px, px + 0.55, 0.9, 1.0, -0.4, 0.4, "#a8743e"); // bench planks
+  vSign(it, cx, cz, s, 0.05, 0.68, -0.52, 1.5, 0.28, [["SAN ISIDRO", 130, 0.52]], "#f4ecd8", "#1e4a7a");
+  // outriggers: bamboo poles + floats both sides
+  for (const sz of [-1, 1]) {
+    vCyl(it, cx, cz, s, 0, 0.18, sz * 1.35, 0.13, 3.6, "x", "#7a5c3e");
+    vEll(it, cx, cz, s, -1.85, 0.18, sz * 1.35, 0.35, 0.13, 0.13, "#7a5c3e");
+    vEll(it, cx, cz, s, 1.85, 0.18, sz * 1.35, 0.35, 0.13, 0.13, "#7a5c3e");
+    for (const px of [-1.1, 0.9]) vTube(it, cx, cz, s, [px, 0.95, sz * 0.4], [px, 0.3, sz * 1.35], 0.045, "#b89a5e");
+  }
+  // canopy + posts, motor at stern
+  for (const px of [-0.7, 1.15]) for (const pz of [-0.42, 0.42]) vTube(it, cx, cz, s, [px, 0.95, pz], [px, 1.95, pz], 0.04, "#8a5c34");
+  vBox(it, cx, cz, s, -0.95, 1.4, 1.95, 2.08, -0.62, 0.62, "#e8dcc0");
+  vBox(it, cx, cz, s, -0.95, 1.4, 2.08, 2.14, -0.64, -0.56, "#c8322c");
+  vBox(it, cx, cz, s, 2.32, 2.62, 0.75, 1.25, -0.2, 0.2, "#2a2e36");                   // outboard motor
+  vTube(it, cx, cz, s, [2.45, 0.8, 0], [2.55, 0.05, 0], 0.05, "#5a5e68");
+  vEll(it, cx, cz, s, -1.55, 1.12, 0, 0.3, 0.18, 0.3, "#e87a2a");                      // life ring-ish buoy
+}
+function vehicleBus(it, cx, cz, s = 0.78) {
+  vBox(it, cx, cz, s, -2.9, 2.9, 0.4, 2.35, -0.62, 0.62, "#e8e2d4");
+  vBox(it, cx, cz, s, -2.9, 2.9, 0.4, 0.95, -0.64, -0.6, "#2a6ac8");
+  vBox(it, cx, cz, s, -2.9, 2.9, 0.95, 1.1, -0.64, -0.6, "#f2a81e");
+  for (let i = 0; i < 7; i++) vBox(it, cx, cz, s, -1.9 + i * 0.68, -1.38 + i * 0.68, 1.45, 2.05, -0.64, -0.58, "#9fc4dc", { spec: 0.6 }); // windows
+  vBox(it, cx, cz, s, -2.88, -2.3, 1.35, 2.1, -0.64, -0.58, "#9fc4dc", { spec: 0.6 }); // windshield side
+  vBox(it, cx, cz, s, -2.25, -1.75, 0.45, 2.05, -0.65, -0.59, "#20303e");              // door
+  vBox(it, cx, cz, s, -2.02, -1.98, 0.45, 2.05, -0.66, -0.6, "#c8ccd4");
+  vSign(it, cx, cz, s, 0.6, 2.22, -0.64, 2.6, 0.32, [["SAN ISIDRO - CUBAO", 86, 0.52]], "#1e3a5e", "#ffd36a");
+  vCyl(it, cx, cz, s, -2.92, 0.85, -0.4, 0.14, 0.08, "x", "#fff2c8", { em: lin("#ffe9a8", 0.8) });
+  vBox(it, cx, cz, s, -3.0, -2.9, 0.32, 0.5, -0.64, 0.64, "#3a3e46");
+  vBox(it, cx, cz, s, -2.9, 2.9, 2.35, 2.45, -0.6, 0.6, "#c8ccd4");
+  vWheel(it, cx, cz, s, -1.95, 0.46, -0.62); vWheel(it, cx, cz, s, 1.95, 0.46, -0.62);
+}
+function vehicleCar(it, cx, cz, s = 0.95) { // sedan (kotse)
+  vBox(it, cx, cz, s, -2.1, 2.1, 0.38, 0.92, -0.58, 0.58, "#b8322c");
+  vBox(it, cx, cz, s, -2.15, -1.7, 0.55, 0.85, -0.56, 0.56, "#a02828");
+  vBox(it, cx, cz, s, -0.8, 0.95, 0.92, 1.46, -0.52, 0.52, "#20303e");                 // glass cabin
+  for (const px of [-0.8, 0.02, 0.85]) vBox(it, cx, cz, s, px, px + 0.12, 0.92, 1.48, -0.55, -0.48, "#b8322c");
+  vBox(it, cx, cz, s, -0.92, 1.05, 1.46, 1.56, -0.55, 0.55, "#8a2020");                  // roof
+  vBox(it, cx, cz, s, -2.1, 2.1, 0.82, 0.9, -0.6, -0.56, "#c8ccd4", { spec: 0.8 });    // chrome trim
+  for (const px of [-0.55, 0.55]) vBox(it, cx, cz, s, px, px + 0.3, 0.78, 0.84, -0.61, -0.57, "#3a3e46"); // door handles
+  vCyl(it, cx, cz, s, -2.12, 0.72, -0.38, 0.13, 0.08, "x", "#fff2c8", { em: lin("#ffe9a8", 0.8) });
+  vBox(it, cx, cz, s, 2.08, 2.16, 0.62, 0.8, -0.5, -0.28, "#e83a3a", { em: lin("#ff4a4a", 0.5) }); // tail light
+  vBox(it, cx, cz, s, -2.22, -2.1, 0.34, 0.48, -0.6, 0.6, "#3a3e46");
+  vBox(it, cx, cz, s, -1.25, -1.12, 1.05, 1.24, -0.72, -0.6, "#2a2e36");               // mirror
+  vWheel(it, cx, cz, s, -1.35, 0.38, -0.58); vWheel(it, cx, cz, s, 1.35, 0.38, -0.58);
+}
+function vehicleMotor(it, cx, cz, s = 1.05) { // motorsiklo
+  vWheel(it, cx, cz, s, -1.15, 0.36, 0); vWheel(it, cx, cz, s, 1.0, 0.36, 0);
+  vTube(it, cx, cz, s, [-1.15, 0.36, 0], [-0.82, 1.12, 0], 0.045, "#3a3e46");
+  vTube(it, cx, cz, s, [-0.82, 1.12, -0.34], [-0.74, 1.2, 0.34], 0.04, "#2a2e36");
+  vEll(it, cx, cz, s, -0.82, 1.24, -0.36, 0.09, 0.12, 0.04, "#9fc4dc", { spec: 0.8 }); // mirror
+  vCyl(it, cx, cz, s, -0.98, 0.98, 0, 0.12, 0.1, "x", "#fff2c8", { em: lin("#ffe9a8", 0.9) });
+  vEll(it, cx, cz, s, -0.32, 0.95, 0, 0.34, 0.18, 0.19, "#c8322c");                    // tank
+  vBox(it, cx, cz, s, 0.05, 0.82, 0.94, 1.06, -0.15, 0.15, "#2a2e36");                 // seat
+  vBox(it, cx, cz, s, -0.3, 0.4, 0.4, 0.75, -0.2, 0.2, "#5a5e68", { spec: 0.6 });      // engine
+  vTube(it, cx, cz, s, [-0.75, 1.05, 0], [-0.1, 0.55, 0], 0.05, "#c8322c");             // frame
+  vTube(it, cx, cz, s, [0.35, 0.6, 0.12], [1.15, 0.68, 0.12], 0.06, "#c8ccd4");         // exhaust
+  vBox(it, cx, cz, s, -1.5, -0.85, 0.66, 0.76, -0.14, 0.14, "#c8322c");                // front fender
+  vBox(it, cx, cz, s, 0.75, 1.3, 0.7, 0.8, -0.14, 0.14, "#8a2020");
+  vBox(it, cx, cz, s, 1.18, 1.28, 0.78, 0.92, -0.1, 0.1, "#e83a3a", { em: lin("#ff4a4a", 0.5) });
+}
+function vehicleBike(it, cx, cz, s = 1.05) { // bisikleta: thin frame, spokes, basket
+  const wheel = (dx) => {
+    const ring = new Geo(); // torus-ish: 24 small boxes around circle in xy plane
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, x = cx + (dx + Math.cos(a) * 0.42) * s, y = (0.42 + Math.sin(a) * 0.42) * s;
+      ring.box(x - 0.035 * s, x + 0.035 * s, y - 0.035 * s, y + 0.035 * s, cz - 0.035 * s, cz + 0.035 * s); }
+    addTo(it, ring, { color: hx("#1c1c22"), outline: 0.006 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; vTube(it, cx, cz, s, [dx, 0.42, 0], [dx + Math.cos(a) * 0.4, 0.42 + Math.sin(a) * 0.4, 0], 0.012, "#c8ccd4"); }
+    vCyl(it, cx, cz, s, dx, 0.42, 0, 0.05, 0.08, "z", "#8a8f9a");
+  };
+  wheel(-0.95); wheel(0.95);
+  vTube(it, cx, cz, s, [-0.95, 0.42, 0], [-0.72, 1.12, 0], 0.035, "#2a6ac8");          // fork
+  vTube(it, cx, cz, s, [-0.72, 1.12, -0.3], [-0.66, 1.18, 0.3], 0.03, "#3a3e46");      // handlebar
+  vTube(it, cx, cz, s, [-0.72, 1.08, 0], [0.42, 1.08, 0], 0.04, "#2a6ac8");            // top tube
+  vTube(it, cx, cz, s, [-0.7, 1.05, 0], [0.05, 0.42, 0], 0.04, "#2a6ac8");             // down tube
+  vTube(it, cx, cz, s, [0.42, 1.08, 0], [0.05, 0.42, 0], 0.04, "#2a6ac8");             // seat tube
+  vTube(it, cx, cz, s, [0.42, 1.05, 0], [0.95, 0.42, 0], 0.03, "#2a6ac8");
+  vTube(it, cx, cz, s, [0.05, 0.42, 0], [0.95, 0.42, 0], 0.03, "#2a6ac8");
+  vEll(it, cx, cz, s, 0.45, 1.16, 0, 0.24, 0.07, 0.13, "#5a3a22");                     // saddle
+  vCyl(it, cx, cz, s, 0.05, 0.42, -0.09, 0.13, 0.04, "z", "#8a8f9a");                  // chainring
+  vTube(it, cx, cz, s, [0.05, 0.42, -0.12], [-0.12, 0.24, -0.12], 0.025, "#3a3e46");    // pedals
+  vTube(it, cx, cz, s, [0.05, 0.42, -0.12], [0.22, 0.6, -0.12], 0.025, "#3a3e46");
+  vBox(it, cx, cz, s, -1.28, -0.82, 0.78, 1.08, -0.24, 0.24, "#b89a5e");               // front basket
+  vEll(it, cx, cz, s, -1.05, 1.12, 0, 0.2, 0.1, 0.2, "#e87a2a");                       // laman ng basket
+  vCyl(it, cx, cz, s, -0.8, 0.98, 0, 0.07, 0.07, "x", "#fff2c8", { em: lin("#ffe9a8", 0.7) }); // lamp
+}
+// ---- sample sets (fitting Pinoy places) ----
+function vehGround(it, roadCol = "#4a4a52") {
+  addTo(it, flatQuad(0, -0.02, 6, 40, 26), { color: hx("#7a9a52"), outline: 0 });
+  addTo(it, flatQuad(0, 0, 2.9, 40, 6.6), { tex: plainTex(roadCol, 6000, 0.14), color: [1, 1, 1] });
+  const line = new Geo(); for (let i = -6; i < 7; i++) line.box(i * 1.6 - 0.4, i * 1.6 + 0.4, 0.012, 0.03, 5.55, 5.72);
+  addTo(it, line, { color: hx("#f4ecd8"), noShadow: true });
+  addTo(it, flatQuad(0, 0.015, 0.45, 40, 0.5), { color: hx("#b8b0a0") }); // sidewalk
+}
+function vehBuildings(it) {
+  const cols = ["#e8b87a", "#a8c8e8", "#e8a8a8", "#b8d8a8", "#f0d8a8"];
+  for (let i = 0; i < 5; i++) { const x = -8 + i * 4.1, h = 3.2 + (i % 3) * 0.9;
+    const b = new Geo(); b.box(x - 1.8, x + 1.8, 0, h, 8.6, 11); addTo(it, b, { color: hx(cols[i]), outline: 0.014 });
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const w = new Geo(); w.box(x - 1.3 + c * 1.05, x - 0.55 + c * 1.05, 0.7 + r * 1.05, 1.45 + r * 1.05, 8.52, 8.6);
+      addTo(it, w, { color: hx("#9fc4dc"), spec: 0.5, noShadow: true }); } }
+}
+function vehSetBase(it) { clouds(it, 901, 6, 7.5, 16); bunting(it, -4.5, 4.5, 4.1, 5.2, 0.55, 16); bunting(it, -4.5, 4.5, 4.5, 7.4, 0.6, 16); }
+function buildVehJeep() { const it = []; seed(910); vehGround(it); vehBuildings(it); vehSetBase(it); vehicleJeep(it, 0, 3.7, 0.82);
+  SETS.vehjeep = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.6, z: 18, s: 1 }] }; SETS.vehjeep.env.shadowCenter = [0, 0, 3.7]; SETS.vehjeep.env.shadowExtent = 12; }
+function buildVehTrike() { const it = []; seed(920); vehGround(it, "#6a6258"); vehSetBase(it);
+  const store = new Geo(); store.box(-3.4, 3.4, 0, 3.1, 6.4, 9); addTo(it, store, { color: hx("#f0c86a"), outline: 0.014 });
+  const awn = new Geo(); awn.box(-3.6, 3.6, 2.45, 2.62, 5.5, 6.5); addTo(it, awn, { color: hx("#2a9a6a"), outline: 0.012 });
+  const shelf = new Geo(); shelf.box(-3.1, 3.1, 0.5, 2.35, 6.25, 6.42); addTo(it, shelf, { color: hx("#4a3428") });
+  const goods = ["#e83a3a", "#f2a81e", "#2a9a6a", "#2a6ac8", "#e87ab8", "#f4ecd8"];
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 14; i++) { const g = new Geo(); g.box(-3 + i * 0.45, -2.68 + i * 0.45, 0.62 + r * 0.46, 0.98 + r * 0.46, 6.14, 6.28);
+    addTo(it, g, { color: hx(goods[(i + r) % 6]), noShadow: true }); }
+  TX.sariSign = signTex([["ALING NENA'S", 105, 0.34], ["SARI-SARI STORE", 92, 0.72]], "#f4ecd8", "#b8322c", 1024, 300);
+  addTo(it, picQuad(0, 3.35, 6.35, 4.6, 1.05), { tex: TX.sariSign, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+  palmTree(it, -4.3, 6.8, 0.95); palmTree(it, 4.4, 7.2, 0.85);
+  vehicleTricycle(it, 0.1, 3.55, 0.95);
+  SETS.vehtrike = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.6, z: 18, s: 1 }] }; SETS.vehtrike.env.shadowCenter = [0, 0, 3.6]; SETS.vehtrike.env.shadowExtent = 12; }
+function buildVehBangka() { const it = []; seed(930);
+  addTo(it, flatQuad(0, -0.03, 7.5, 44, 20), { tex: plainTex("#2a7ab8", 5000, 0.1), color: [1, 1, 1] }); // dagat
+  addTo(it, flatQuad(0, 0.02, -0.4, 44, 5.6), { tex: plainTex("#ecd9a8", 7000, 0.12), color: [1, 1, 1] }); // buhangin
+  const foam = new Geo(); for (let i = 0; i < 12; i++) foam.ellip([-7 + i * 1.25, 0.05, 2.35 + Math.sin(i * 2.1) * 0.16], [0.55, 0.035, 0.16], 10);
+  addTo(it, foam, { color: hx("#ffffff"), em: lin("#ffffff", 0.25), noShadow: true });
+  const isl = new Geo(); isl.ellip([-7.5, 0.4, 17], [4.5, 1.7, 2], 14); isl.ellip([8, 0.3, 18], [5, 1.4, 2], 14);
+  addTo(it, isl, { color: hx("#4a8a5e"), outline: 0.01 });
+  clouds(it, 931, 7, 7.8, 18); palmTree(it, -3.6, 1.6, 1.05); palmTree(it, 3.9, 2.0, 0.9); kuboHouse(it, 3.4, 5.4, 0.75);
+  vehicleBangka(it, 0, 4.15, 1.04);
+  SETS.vehbangka = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)),
+    dyn: [{ kind: "water", x: 0, y: 0.04, z: 4.3, s: 1 }, { kind: "water", x: -2.6, y: 0.04, z: 6.2, s: 0.8 }, { kind: "clouds", x: 0, y: 9, z: 19, s: 1 }] };
+  SETS.vehbangka.env.shadowCenter = [0, 0, 4]; SETS.vehbangka.env.shadowExtent = 12; }
+function buildVehBus() { const it = []; seed(940); vehGround(it); vehBuildings(it); vehSetBase(it);
+  TX.termSign = signTex([["TERMINAL", 120, 0.5]], "#1e3a5e", "#ffd36a", 1024, 240);
+  addTo(it, picQuad(2.15, 3.15, 6.2, 2.6, 0.62), { tex: TX.termSign, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+  const post = new Geo(); post.box(2.07, 2.23, 0, 3.0, 6.2, 6.36); addTo(it, post, { color: hx("#5a5e68") });
+  vehicleBus(it, -0.2, 3.8, 0.78);
+  SETS.vehbus = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.6, z: 18, s: 1 }] }; SETS.vehbus.env.shadowCenter = [0, 0, 3.8]; SETS.vehbus.env.shadowExtent = 12; }
+function buildVehCar() { const it = []; seed(950); vehGround(it); vehBuildings(it); vehSetBase(it); vehicleCar(it, 0, 3.6, 0.95);
+  SETS.vehcar = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.6, z: 18, s: 1 }] }; SETS.vehcar.env.shadowCenter = [0, 0, 3.6]; SETS.vehcar.env.shadowExtent = 12; }
+function buildVehMotor() { const it = []; seed(960); vehGround(it, "#5c564c"); vehBuildings(it); vehSetBase(it); vehicleMotor(it, 0.15, 3.45, 1.05);
+  SETS.vehmotor = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.6, z: 18, s: 1 }] }; SETS.vehmotor.env.shadowCenter = [0, 0, 3.5]; SETS.vehmotor.env.shadowExtent = 12; }
+function buildVehBike() { const it = []; seed(970);
+  addTo(it, flatQuad(0, -0.02, 7, 40, 24), { tex: grassTex("#5c9a4a", "#3e7a34", 971), color: [1, 1, 1] });
+  addTo(it, flatQuad(0, 0.01, 3.4, 40, 2.6), { tex: dirtTex("#c8a878", 972), color: [1, 1, 1] });
+  clouds(it, 973, 6, 7.6, 17); palmTree(it, -3.8, 6.4, 1.0); palmTree(it, 4.0, 6.8, 0.9); bananaPlant(it, -2.9, 5.6, 0.9); flowers(it, 974, 26, -5, 5, 5, 7.5); grassTufts(it, 975, 40, -5, 5, 4.9, 7);
+  kuboHouse(it, 3.2, 8.2, 0.8); bunting(it, -4.2, 4.2, 3.9, 5.6, 0.5, 14);
+  vehicleBike(it, 0.1, 3.35, 1.08);
+  SETS.vehbike = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn: [{ kind: "clouds", x: 0, y: 8.8, z: 18, s: 1 }] }; SETS.vehbike.env.shadowCenter = [0, 0, 3.4]; SETS.vehbike.env.shadowExtent = 12; }
+function buildVehMotion() { // motion test yard: apoy+usok, tubig, ulap, banig/bench for body motions
+  const it = []; seed(980); yardBase(it);
+  const stones = new Geo(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; stones.ellip([-1.55 + Math.cos(a) * 0.55, 0.13, 3.5 + Math.sin(a) * 0.48], [0.18, 0.15, 0.16], 8); }
+  addTo(it, stones, { color: hx("#7d7f84"), outline: 0.01 });
+  const logs = new Geo(); logs.cyl([-1.55, 0.15, 3.5], 0.085, 0.9, "x", 10); logs.cyl([-1.45, 0.23, 3.45], 0.075, 0.8, "z", 10);
+  addTo(it, logs, { color: hx("#5a3a22"), outline: 0.01 });
+  const kawali = new Geo(); kawali.cyl([-1.55, 0.78, 3.5], 0.58, 0.18, "y", 26); kawali.box(-2.38, -2.1, 0.82, 0.9, 3.43, 3.57); kawali.box(-1.0, -0.72, 0.82, 0.9, 3.43, 3.57);
+  addTo(it, kawali, { color: hx("#2e2e34"), spec: 0.8, outline: 0.012 });
+  // pond / tubig
+  addTo(it, flatQuad(1.75, 0.03, 4.15, 2.5, 1.9), { tex: plainTex("#3a8ac8", 4000, 0.1), color: [1, 1, 1] });
+  const rim = new Geo(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; rim.ellip([1.75 + Math.cos(a) * 1.28, 0.09, 4.15 + Math.sin(a) * 0.98], [0.2, 0.12, 0.16], 8); }
+  addTo(it, rim, { color: hx("#9a948a"), outline: 0.01 });
+  // banig + bench for higa/bangon/upo
+  addTo(it, flatQuad(0.15, 0.045, 2.55, 1.9, 1.05), { tex: banigTex(), color: [1, 1, 1] });
+  const bench = new Geo(); bench.box(1.15, 2.35, 0.42, 0.54, 2.35, 2.8); bench.box(1.25, 1.4, 0, 0.42, 2.42, 2.72); bench.box(2.1, 2.25, 0, 0.42, 2.42, 2.72);
+  addTo(it, bench, { tex: woodTex("#8a5c34", "#38200e", 4), color: [1, 1, 1], outline: 0.012 });
+  clouds(it, 981, 5, 7.4, 16);
+  SETS.vehmotion = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)),
+    dyn: [{ kind: "fire", x: -1.55, y: 0.22, z: 3.5, s: 1 }, { kind: "smoke", x: -1.55, y: 1.0, z: 3.5, s: 1 },
+          { kind: "water", x: 1.75, y: 0.06, z: 4.15, s: 0.75 }, { kind: "clouds", x: 0, y: 8.8, z: 18, s: 1 }] };
+  SETS.vehmotion.env.shadowCenter = [0, 0, 3.4]; SETS.vehmotion.env.shadowExtent = 12; }
+// ---- animated element meshes (cached, transformed per frame) ----
+let _dynMesh = null;
+function dynMeshes() {
+  if (_dynMesh) return _dynMesh;
+  const flame = new Geo(); flame.cone([0, 0, 0], 0.3, 0.02, 0.66, 14); flame.cone([-0.2, 0, 0.05], 0.2, 0.02, 0.48, 12); flame.cone([0.2, 0, -0.04], 0.18, 0.02, 0.42, 12);
+  const flameIn = new Geo(); flameIn.cone([0, 0.02, 0.02], 0.17, 0.015, 0.46, 12); flameIn.cone([-0.16, 0.02, 0.05], 0.11, 0.015, 0.32, 10);
+  const puff = new Geo(); puff.ellip([0, 0, 0], [0.16, 0.12, 0.13], 12);
+  const cloud = new Geo(); cloud.ellip([0, 0, 0], [1.9, 0.55, 0.7], 14); cloud.ellip([1.1, 0.22, 0.1], [1.15, 0.48, 0.6], 12); cloud.ellip([-1.1, 0.14, -0.1], [1.0, 0.42, 0.55], 12);
+  const ring = new Geo(); // flat annulus for water ripples
+  for (let i = 0; i < 28; i++) { const a0 = i / 28 * 6.283, a1 = (i + 1) / 28 * 6.283;
+    ring.quad([Math.cos(a1), 0, Math.sin(a1)], [Math.cos(a0), 0, Math.sin(a0)], [Math.cos(a0) * 0.86, 0, Math.sin(a0) * 0.86], [Math.cos(a1) * 0.86, 0, Math.sin(a1) * 0.86], [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  const spark = new Geo(); spark.sphere([0, 0, 0], 0.025, 6);
+  return (_dynMesh = { flame: mesh(flame), flameIn: mesh(flameIn), puff: mesh(puff), cloud: mesh(cloud), ring: mesh(ring), spark: mesh(spark) });
+}
+function dynItems(set, lt) { // per-frame animated apoy/usok/ulap/tubig for sets with .dyn
+  const L = []; if (!set || !set.dyn) return L;
+  const M = dynMeshes();
+  for (const d of set.dyn) {
+    if (d.kind === "fire") { // flickering layered flames + rising sparks
+      const f1 = 1 + Math.sin(lt * 13) * 0.14 + Math.sin(lt * 29 + 1.7) * 0.09;
+      const sway = Math.sin(lt * 7.3) * 0.09;
+      L.push({ mesh: M.flame, model: M4.trs([d.x, d.y, d.z], 0, [d.s, d.s * f1, d.s], 0, sway), mat: { color: [1, 0.55, 0.15], em: lin("#ff8a2a", 2.8), noShadow: true } });
+      const f2 = 1 + Math.sin(lt * 17 + 2) * 0.18;
+      L.push({ mesh: M.flameIn, model: M4.trs([d.x, d.y + 0.02, d.z + 0.03], 0, [d.s, d.s * f2, d.s], 0, -sway * 1.4), mat: { color: [1, 0.88, 0.45], em: lin("#ffd76a", 3.4), noShadow: true } });
+      for (let i = 0; i < 10; i++) { const u = (lt * 0.55 + i / 10) % 1;
+        L.push({ mesh: M.spark, model: M4.trs([d.x + Math.sin(i * 7.3 + lt * 3) * 0.28 * d.s + u * 0.35, d.y + 0.55 + u * 1.25, d.z + Math.cos(i * 5.1) * 0.2], 0, [1 - u * 0.6, 1 - u * 0.6, 1 - u * 0.6]),
+          mat: { color: [1, 0.8, 0.4], em: lin("#ffcf6a", 3.2), noShadow: true } }); }
+    } else if (d.kind === "smoke") { // puffs rise, grow, drift
+      for (let i = 0; i < 7; i++) { const u = (lt * 0.16 + i / 7) % 1, sc = d.s * (0.4 + u * 1.05);
+        L.push({ mesh: M.puff, model: M4.trs([d.x + Math.sin(u * 5 + i) * 0.14 + u * 0.85, d.y + u * 1.9, d.z], 0, [sc, sc * 0.8, sc]),
+          mat: { color: [0.86, 0.88, 0.9], em: lin("#aab0ba", 0.2), noShadow: true } }); }
+    } else if (d.kind === "clouds") { // ulap drifting across sky, wraps
+      for (let i = 0; i < 4; i++) { const span = 34, x = ((lt * 0.55 + i * 9.5) % span) - span / 2;
+        L.push({ mesh: M.cloud, model: M4.trs([d.x + x, d.y + (i % 2) * 1.3, d.z + (i % 3) * 1.6], 0, [d.s * (0.62 + (i % 3) * 0.18), d.s * 0.72, d.s * 0.72]),
+          mat: { color: hx("#ffffff"), em: lin("#ffffff", 0.4), noShadow: true } }); }
+    } else if (d.kind === "water") { // expanding ripple rings + flow strips
+      for (let i = 0; i < 3; i++) { const u = (lt * 0.42 + i / 3) % 1, r = d.s * (0.18 + u * 0.8);
+        L.push({ mesh: M.ring, model: M4.trs([d.x + Math.sin(i * 4.2) * 0.35, d.y + 0.012 + i * 0.004, d.z + Math.cos(i * 3.1) * 0.25], 0, [r, 1, r * 0.72]),
+          mat: { color: hx("#cfeaf8"), em: lin("#bfe4f8", 0.35), noShadow: true } }); }
+    }
+  }
+  return L;
+}
+
+// ===== Daniel 2026-12-19 rule 2: camera motion/angles + place detail =====
+// Additive/opt-in only: nothing below changes ep2/ep3/ep4/epveh sets or the
+// generated characters. Detailed Pinoy places, readable signage (Montserrat,
+// auto-fitted, correct Tagalog text), true shapes for bato/puno/ulap/kaldero/
+// bahay/building/bukid. Coordinates: camera sits at -z looking toward +z,
+// +x is SCREEN LEFT, -x is screen right; building fronts face -z.
+//
+// ---- Camera presets (usable in any episodes/*/build/shots.js) ----
+// Each returns a cam array [posA, posB, targetA, targetB]; frame.js lerps
+// pos+target with easeIO(u), so every preset starts/ends soft (no jitter).
+// Pair with def.fov as a number (static) OR [start,end] (animated zoom).
+//   cam: camPush([0,2,-6.2],[0,1.1,3.6],0.22), fov: [56,50]   // dolly-in
+//   cam: camPull([0,1.8,-4.5],[0,1.2,4],0.3),  fov: [48,58]   // reveal/wide
+//   cam: camPanL([0,2,-6],[0,1.4,6],2.4)  // pan to screen-left  (+x)
+//   cam: camPanR([0,2,-6],[0,1.4,6],2.4)  // pan to screen-right (-x)
+//   cam: camTiltUp([0,1.6,-5],[0,1,4],1.6)   // look up (puno/ulap/bubong)
+//   cam: camTiltDown([0,3.4,-5],[0,1.6,4],1.4)
+//   cam: camLow([0,2,-5.5],[0,1.2,4])    // mababang angle, heroic, rises a bit
+//   cam: camHigh([0,2,-6],[0,1,5])       // mataas na angle, settles down a bit
+//   cam: camClose([0,1.7,-4.2],[0,1,3.4]), fov: [52,42]  // close-up push
+//   cam: camWide([0,2,-5],[0,1.3,5]),      fov: [50,62]  // wide establishing
+//   cam: camTrack([0,2,-6],[0,1.2,4],-3) // dolly sideways (follow a jeep: dx<0
+//                                         // tracks toward screen-right)
+// Amounts are metres for pan/tilt/track, fraction of distance for push/pull.
+function camPush(pos, target, amt = 0.22) {
+  const b = pos.map((v, i) => v + (target[i] - v) * amt);
+  return [pos.slice(), b, target.slice(), target.slice()];
+}
+function camPull(pos, target, amt = 0.3) {
+  const b = pos.map((v, i) => v - (target[i] - v) * amt);
+  return [pos.slice(), b, target.slice(), target.slice()];
+}
+function camPanL(pos, target, amt = 2.2) { // view sweeps to screen-left (+x)
+  return [pos.slice(), [pos[0] + amt * 0.35, pos[1], pos[2]], target.slice(), [target[0] + amt, target[1], target[2]]];
+}
+function camPanR(pos, target, amt = 2.2) { // view sweeps to screen-right (-x)
+  return [pos.slice(), [pos[0] - amt * 0.35, pos[1], pos[2]], target.slice(), [target[0] - amt, target[1], target[2]]];
+}
+function camTiltUp(pos, target, amt = 1.5) {
+  return [pos.slice(), [pos[0], pos[1] - amt * 0.12, pos[2]], target.slice(), [target[0], target[1] + amt, target[2]]];
+}
+function camTiltDown(pos, target, amt = 1.3) {
+  return [pos.slice(), [pos[0], pos[1] + amt * 0.12, pos[2]], target.slice(), [target[0], target[1] - amt, target[2]]];
+}
+function camLow(pos, target) { // low angle: camera near ground looking up
+  const y = Math.min(pos[1], 0.55);
+  return [[pos[0], y, pos[2]], [pos[0], y + 0.3, pos[2] + (target[2] - pos[2]) * 0.08],
+          [target[0], target[1] + 0.35, target[2]], [target[0], target[1] + 0.5, target[2]]];
+}
+function camHigh(pos, target) { // high angle: camera above looking down
+  const y = Math.max(pos[1], 4.4);
+  return [[pos[0], y, pos[2]], [pos[0], y - 0.7, pos[2] + (target[2] - pos[2]) * 0.06],
+          target.slice(), [target[0], target[1] - 0.2, target[2]]];
+}
+function camClose(pos, target) { return camPush(pos, target, 0.4); }
+function camWide(pos, target) { return camPull(pos, target, 0.32); }
+function camTrack(pos, target, dx = -3) { // sideways dolly, framing kept
+  return [pos.slice(), [pos[0] + dx, pos[1], pos[2]], target.slice(), [target[0] + dx, target[1], target[2]]];
+}
+// Moving vehicle for def.extra: builds the vehicle ONCE (geometry + sign
+// textures cached) and re-poses it each frame by translation only, instead
+// of calling vehicleJeep() per frame (which would leak GL buffers/textures).
+//   const jeep = vehicleMover(vehicleJeep, 3.9, 0.82);
+//   extra: (lt, u, list) => jeep(list, 4.6 - u * 9.2, lt)  // +x -> -x travel
+// Honest limit: wheels are baked geometry, so they translate without
+// spinning; a slight body bob sells the motion at phone size.
+function vehicleMover(builder, cz, s) {
+  let items = null;
+  return (list, x, lt = 0) => {
+    if (!items) { items = []; builder(items, 0, cz, s); }
+    const bob = Math.sin(lt * 21) * 0.012, T = M4.trs([x, bob, 0]);
+    for (const it of items) list.push({ mesh: it.mesh, model: M4.mul(T, it.model), mat: it.mat });
+  };
+}
+
+// ---- detail helpers (local coords scaled by s around cx,cy,cz) ----
+function dBox(it, cx, cy, cz, s, x0, x1, y0, y1, z0, z1, col, extra = {}) {
+  const g = new Geo(); g.box(cx + Math.min(x0, x1) * s, cx + Math.max(x0, x1) * s, cy + y0 * s, cy + y1 * s, cz + Math.min(z0, z1) * s, cz + Math.max(z0, z1) * s);
+  addTo(it, g, { color: hx(col), outline: 0.011, ...extra });
+}
+function dCyl(it, cx, cy, cz, s, dx, y, dz, r, h, axis, col, extra = {}) {
+  const g = new Geo(); g.cyl([cx + dx * s, cy + y * s, cz + dz * s], r * s, h * s, axis, 22);
+  addTo(it, g, { color: hx(col), outline: 0.01, ...extra });
+}
+function dEll(it, cx, cy, cz, s, dx, y, dz, rx, ry, rz, col, extra = {}, seg = 14) {
+  const g = new Geo(); g.ellip([cx + dx * s, cy + y * s, cz + dz * s], [rx * s, ry * s, rz * s], seg);
+  addTo(it, g, { color: hx(col), outline: 0.01, ...extra });
+}
+function dCone(it, cx, cy, cz, s, dx, y, dz, r0, r1, h, col, extra = {}, seg = 14) {
+  const g = new Geo(); g.cone([cx + dx * s, cy + y * s, cz + dz * s], r0 * s, r1 * s, h * s, seg);
+  addTo(it, g, { color: hx(col), outline: 0.01, ...extra });
+}
+function dTube(it, cx, cy, cz, s, a, b, r, col) { // tube between local [dx,y,dz] points
+  if (!_tubeMesh) { const g = new Geo(); g.cyl([0, 0, 0], 1, 1, "y", 12); _tubeMesh = mesh(g); }
+  const A = [cx + a[0] * s, cy + a[1] * s, cz + a[2] * s], B = [cx + b[0] * s, cy + b[1] * s, cz + b[2] * s];
+  const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], len = Math.hypot(dx, dy, dz) || 0.01;
+  const rz = Math.atan2(-dx, dy), rx = Math.atan2(dz, Math.hypot(dx, dy));
+  it.push({ mesh: _tubeMesh, model: M4.trs([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], 0, [r * s, len, r * s], rx, rz), mat: { color: hx(col), outline: 0.008 } });
+}
+// Signage: Montserrat 900, text auto-fitted to the board so long Tagalog
+// names never overflow or shrink to gibberish. lines: "TEXT" or ["TEXT",rel].
+const _detailSignCache = {};
+function detailSignTex(lines, bg, fg, w = 1024, h = 256) {
+  const key = JSON.stringify([lines, bg, fg, w, h]);
+  if (_detailSignCache[key]) return _detailSignCache[key];
+  const tex = ctex(w, h, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = fg; g.lineWidth = h * 0.055; g.strokeRect(h * 0.07, h * 0.07, w - h * 0.14, h - h * 0.14);
+    g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
+    const n = lines.length;
+    lines.forEach((l, i) => {
+      const txt = Array.isArray(l) ? l[0] : l, rel = Array.isArray(l) ? (l[1] || 1) : 1;
+      let sz = (n === 1 ? h * 0.58 : h * 0.42) * rel;
+      g.font = FONT(sz);
+      const tw = g.measureText(txt).width;
+      if (tw > w * 0.88) { sz *= (w * 0.88) / tw; g.font = FONT(sz); }
+      g.fillText(txt, w / 2, h * ((i + 1) / (n + 1)) + h * 0.02);
+    });
+  }, false);
+  return (_detailSignCache[key] = tex);
+}
+function detailSign(it, cx, cy, z, w, h, lines, bg, fg) {
+  const tex = detailSignTex(lines, bg, fg, 1024, Math.max(96, Math.round(1024 * h / w)));
+  addTo(it, picQuad(cx, cy, z, w, h), { tex, color: [1, 1, 1], mode: 2, toonLight: 0, noShadow: true });
+}
+function concreteTex() { // plastered hollow-block wall: block lines, stains, speckle
+  if (TX.concrete) return TX.concrete;
+  return (TX.concrete = ctex(512, 512, (g) => {
+    g.fillStyle = "#efe9dc"; g.fillRect(0, 0, 512, 512); seed(1101);
+    for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(${150 + rnd() * 60},${140 + rnd() * 45},${115 + rnd() * 35},${0.1 + rnd() * 0.14})`;
+      g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 26 + rnd() * 90, 16 + rnd() * 55, rnd() * 3, 0, 7); g.fill(); }
+    g.strokeStyle = "rgba(90,80,66,0.4)"; g.lineWidth = 3;
+    for (let y = 0; y <= 512; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+    for (let r = 0; r < 8; r++) for (let x = (r % 2) * 64; x <= 512; x += 128) { g.beginPath(); g.moveTo(x, r * 64); g.lineTo(x, r * 64 + 64); g.stroke(); }
+    for (let i = 0; i < 22; i++) { const x = rnd() * 512; g.fillStyle = "rgba(96,88,70,0.16)"; g.fillRect(x, rnd() * 300, 3 + rnd() * 6, 90 + rnd() * 200); } // rain streaks
+    speckle(g, 512, 512, 5200, 0.1);
+  }));
+}
+function yeroTex() { // corrugated GI roof sheet
+  if (TX.yero) return TX.yero;
+  return (TX.yero = ctex(512, 512, (g) => {
+    g.fillStyle = "#d8d2c8"; g.fillRect(0, 0, 512, 512); seed(1102);
+    for (let x = 0; x < 512; x += 32) {
+      const gr = g.createLinearGradient(x, 0, x + 32, 0);
+      gr.addColorStop(0, "rgba(70,64,58,0.55)"); gr.addColorStop(0.45, "rgba(255,252,244,0.5)"); gr.addColorStop(1, "rgba(70,64,58,0.55)");
+      g.fillStyle = gr; g.fillRect(x, 0, 32, 512);
+    }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(150,92,52,${0.08 + rnd() * 0.16})`; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 8 + rnd() * 42, 5 + rnd() * 22, 0, 0, 7); g.fill(); } // kalawang
+    for (let y = 0; y < 512; y += 170) { g.fillStyle = "rgba(70,64,58,0.4)"; g.fillRect(0, y, 512, 4); }
+    speckle(g, 512, 512, 3000, 0.08);
+  }));
+}
+function awningTex(c1, c2) {
+  const key = "awn" + c1 + c2;
+  if (TX[key]) return TX[key];
+  return (TX[key] = ctex(512, 256, (g) => {
+    for (let x = 0; x < 512; x += 64) { g.fillStyle = (x / 64) % 2 ? c1 : c2; g.fillRect(x, 0, 64, 256); }
+    seed(1103); speckle(g, 512, 256, 1800, 0.07);
+  }));
+}
+
+// ---- bato: irregular faceted rocks, grey/brown shading, moss, pebbles ----
+function rockCluster(it, x, z, s = 1, sd = 1201) {
+  seed(sd);
+  const cols = ["#8a8d90", "#767a80", "#94867a", "#6e6a66", "#a09a90"];
+  const rock = (cx, cz, r, h, col) => {
+    const j = () => 0.78 + rnd() * 0.45, ox = (rnd() - 0.5) * r * 0.5, oz = (rnd() - 0.5) * r * 0.5;
+    const g = new Geo();
+    g.hexa([[cx - r * j(), -0.06, cz + r * 0.8 * j()], [cx + r * j(), -0.06, cz + r * 0.8 * j()],
+            [cx + r * j(), -0.06, cz - r * 0.8 * j()], [cx - r * j(), -0.06, cz - r * 0.8 * j()],
+            [cx - r * 0.52 * j() + ox, h, cz + r * 0.4 * j() + oz], [cx + r * 0.52 * j() + ox, h * (0.82 + rnd() * 0.3), cz + r * 0.4 * j() + oz],
+            [cx + r * 0.52 * j() + ox, h * (0.9 + rnd() * 0.25), cz - r * 0.4 * j() + oz], [cx - r * 0.52 * j() + ox, h * (0.75 + rnd() * 0.3), cz - r * 0.4 * j() + oz]]);
+    addTo(it, g, { color: hx(col), outline: 0.013 });
+    return [cx + ox, h, cz + oz];
+  };
+  const tops = [rock(x, z, 0.52 * s, 0.62 * s, cols[0]), rock(x + 0.62 * s, z + 0.18 * s, 0.4 * s, 0.44 * s, cols[2]),
+                rock(x - 0.58 * s, z + 0.3 * s, 0.34 * s, 0.36 * s, cols[1]), rock(x + 0.18 * s, z - 0.42 * s, 0.3 * s, 0.3 * s, cols[3]),
+                rock(x - 0.3 * s, z - 0.38 * s, 0.24 * s, 0.24 * s, cols[4])];
+  const moss = new Geo(), mossHi = new Geo();
+  for (const [tx, ty, tz] of tops) {
+    moss.ellip([tx - 0.08 * s, ty + 0.015, tz], [0.2 * s, 0.045 * s, 0.15 * s], 8);
+    mossHi.ellip([tx + 0.1 * s, ty * 0.72, tz - 0.2 * s], [0.13 * s, 0.09 * s, 0.05 * s], 8);
+  }
+  addTo(it, moss, { color: hx("#4a7a3e"), outline: 0.006 });
+  addTo(it, mossHi, { color: hx("#67a34c"), outline: 0.005 });
+  const peb = new Geo();
+  for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, rr = (0.55 + rnd() * 0.75) * s;
+    peb.ellip([x + Math.cos(a) * rr, 0.035 * s, z + Math.sin(a) * rr * 0.75], [(0.06 + rnd() * 0.07) * s, 0.045 * s, (0.05 + rnd() * 0.05) * s], 7); }
+  addTo(it, peb, { color: hx("#9a948a"), outline: 0.006 });
+}
+// ---- puno: trunk + root flare + branches + layered dahon clusters ----
+function punoDetail(it, x, z, s = 1, sd = 1211) {
+  seed(sd);
+  const trunk = new Geo();
+  let px = x, py = 0;
+  for (let i = 0; i < 4; i++) { const nx = px + (i - 1) * 0.07 * s, ny = py + 0.62 * s;
+    trunk.cyl([(px + nx) / 2, (py + ny) / 2, z], (0.24 - i * 0.035) * s, 0.7 * s, "y", 11); px = nx; py = ny; }
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + 0.4;
+    trunk.cone([x + Math.cos(a) * 0.3 * s, -0.02, z + Math.sin(a) * 0.3 * s], 0.17 * s, 0.05 * s, 0.5 * s, 8); } // root flare
+  addTo(it, trunk, { color: hx("#5e4630"), outline: 0.014 });
+  const barkHi = new Geo(); barkHi.cyl([x - 0.13 * s, 1.1 * s, z - 0.14 * s], 0.07 * s, 1.9 * s, "y", 8);
+  addTo(it, barkHi, { color: hx("#7a5c3e"), outline: 0.008 });
+  const branchTips = [];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.5, r = (0.95 + (i % 3) * 0.28) * s;
+    const tip = [px + Math.cos(a) * r, py + (0.55 + (i % 2) * 0.4) * s, z + Math.sin(a) * r * 0.62];
+    dTube(it, 0, 0, 0, 1, [px, py - 0.25 * s, z], tip, 0.075 * s, "#5e4630");
+    branchTips.push(tip); }
+  // layered canopy: dark under-layer, mid, light top + dahon edge shapes
+  const dark = new Geo(), mid = new Geo(), lite = new Geo(), dahon = new Geo(), bunga = new Geo();
+  for (const [tx, ty, tz] of branchTips) {
+    dark.ellip([tx, ty + 0.18 * s, tz], [0.78 * s, 0.5 * s, 0.62 * s], 11);
+    mid.ellip([tx - 0.12 * s, ty + 0.48 * s, tz - 0.1 * s], [0.66 * s, 0.44 * s, 0.52 * s], 11);
+    lite.ellip([tx + 0.08 * s, ty + 0.78 * s, tz - 0.16 * s], [0.48 * s, 0.32 * s, 0.4 * s], 10);
+  }
+  dark.ellip([px, py + 0.95 * s, z], [1.15 * s, 0.62 * s, 0.85 * s], 12);
+  mid.ellip([px - 0.15 * s, py + 1.3 * s, z - 0.12 * s], [0.95 * s, 0.55 * s, 0.72 * s], 12);
+  lite.ellip([px + 0.1 * s, py + 1.68 * s, z - 0.2 * s], [0.68 * s, 0.42 * s, 0.52 * s], 11);
+  for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, rr = (0.9 + rnd() * 0.6) * s;
+    dahon.ellip([px + Math.cos(a) * rr, py + (0.95 + rnd() * 0.95) * s, z + Math.sin(a) * rr * 0.6 - 0.3 * s],
+      [0.15 * s, 0.075 * s, 0.1 * s], 7); } // individual leaf shapes on the rim
+  for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, rr = (0.9 + rnd() * 0.8) * s;
+    bunga.sphere([px + Math.cos(a) * rr, py + (0.55 + rnd() * 0.8) * s, z + Math.sin(a) * rr * 0.6 - 0.35 * s], 0.085 * s, 9); } // mangga
+  addTo(it, dark, { color: hx("#2c5c34"), outline: 0.013 });
+  addTo(it, mid, { color: hx("#3c7f42"), outline: 0.011 });
+  addTo(it, lite, { color: hx("#57a84e"), outline: 0.009 });
+  addTo(it, dahon, { color: hx("#6cbc58"), outline: 0.005 });
+  addTo(it, bunga, { color: hx("#e8b83a"), spec: 0.5, outline: 0.006 });
+  // hanging vines
+  for (let i = 0; i < 4; i++) { const vx = px + (i - 1.5) * 0.75 * s;
+    dTube(it, 0, 0, 0, 1, [vx, py + 0.8 * s, z - 0.55 * s], [vx + 0.12 * s, py - 0.15 * s, z - 0.6 * s], 0.025 * s, "#3c7f42"); }
+}
+// ---- ulap: layered puffy clouds (static layer; pair with dyn "clouds") ----
+function cloudPuffs(it, sd = 1221, n = 5, y = 8.6, z = 19) {
+  const body = new Geo(), shade = new Geo(), hi = new Geo(); seed(sd);
+  for (let i = 0; i < n; i++) {
+    const cx = -17 + (i + 0.5) * (34 / n) + (rnd() - 0.5) * 3, cy = y + rnd() * 2.6, cz = z + rnd() * 5, s = 1.5 + rnd() * 1.3;
+    shade.ellip([cx, cy - 0.27 * s, cz + 0.15], [1.5 * s, 0.3 * s, 0.58 * s], 13); // grey-blue underside
+    body.ellip([cx, cy, cz], [1.7 * s, 0.55 * s, 0.66 * s], 14);
+    body.ellip([cx - 1.05 * s, cy + 0.12 * s, cz], [1.0 * s, 0.45 * s, 0.55 * s], 12);
+    body.ellip([cx + 1.05 * s, cy + 0.16 * s, cz], [1.05 * s, 0.48 * s, 0.58 * s], 12);
+    hi.ellip([cx - 0.35 * s, cy + 0.48 * s, cz - 0.1], [0.85 * s, 0.5 * s, 0.5 * s], 12);
+    hi.ellip([cx + 0.55 * s, cy + 0.38 * s, cz - 0.08], [0.65 * s, 0.42 * s, 0.45 * s], 11);
+  }
+  addTo(it, shade, { color: hx("#c3d2e6"), em: lin("#c3d2e6", 0.3), noShadow: true });
+  addTo(it, body, { color: hx("#ffffff"), em: lin("#ffffff", 0.42), noShadow: true });
+  addTo(it, hi, { color: hx("#ffffff"), em: lin("#ffffff", 0.55), noShadow: true });
+}
+// ---- kalan (3-stone stove) + kaldero + kawali; dyn array gets apoy/usok ----
+function kalanDetail(it, x, z, s = 1, dyn = null) {
+  const stones = new Geo(), ash = new Geo();
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28 + 0.5;
+    stones.ellip([x + Math.cos(a) * 0.42 * s, 0.15 * s, z + Math.sin(a) * 0.42 * s], [0.26 * s, 0.17 * s, 0.22 * s], 7); }
+  ash.cyl([x, 0.035 * s, z], 0.46 * s, 0.07 * s, "y", 18);
+  addTo(it, stones, { color: hx("#7d766c"), outline: 0.012 });
+  addTo(it, ash, { color: hx("#b8b0a2"), outline: 0.008 });
+  dTube(it, x, 0, z, s, [-0.42, 0.12, 0.1], [0.4, 0.2, -0.12], 0.07, "#5a3a22"); // kahoy
+  dTube(it, x, 0, z, s, [-0.15, 0.1, 0.42], [0.28, 0.24, -0.3], 0.06, "#6e4630");
+  dTube(it, x, 0, z, s, [0.45, 0.12, 0.3], [-0.3, 0.22, -0.05], 0.055, "#4e3018");
+  const embers = new Geo(); seed(1231);
+  for (let i = 0; i < 12; i++) embers.sphere([x + (rnd() - 0.5) * 0.5 * s, (0.1 + rnd() * 0.1) * s, z + (rnd() - 0.5) * 0.5 * s], 0.04 * s, 7);
+  addTo(it, embers, { color: [1, 0.45, 0.12], em: lin("#ff6a1a", 2.2), noShadow: true });
+  if (dyn) dyn.push({ kind: "fire", x, y: 0.14 * s, z, s: 0.85 * s });
+  return 0.34 * s; // pot seat height
+}
+function kaldero(it, x, y, z, s = 1, dyn = null) { // y = base (kalan seat / table)
+  dEll(it, x, y, z, s, 0, 0.27, 0, 0.37, 0.28, 0.37, "#9aa0a8", { spec: 0.85, rough: 0.3 }, 18); // body
+  dEll(it, x, y, z, s, 0, 0.1, 0, 0.33, 0.14, 0.33, "#3a3632", { spec: 0.3 }, 16);              // soot-blackened bottom
+  dCyl(it, x, y, z, s, 0, 0.46, 0, 0.34, 0.16, "y", "#aeb4bc", { spec: 0.9, rough: 0.25 });    // neck
+  dCyl(it, x, y, z, s, 0, 0.545, 0, 0.375, 0.05, "y", "#c8ccd4", { spec: 0.95, rough: 0.2 });   // rim
+  dCyl(it, x, y, z, s, 0, 0.53, 0, 0.325, 0.03, "y", "#d87a2e", { spec: 0.7, em: lin("#c86a24", 0.25) }); // sabaw
+  const gulay = new Geo(); seed(1241);
+  for (let i = 0; i < 10; i++) { const a = rnd() * 6.28, rr = rnd() * 0.22 * s;
+    gulay.ellip([x + Math.cos(a) * rr, y + 0.555 * s, z + Math.sin(a) * rr], [0.05 * s, 0.025 * s, 0.04 * s], 8); }
+  addTo(it, gulay, { color: hx("#4a8a3e"), outline: 0.005 });
+  for (const sx of [-1, 1]) { // ear handles (tube arcs)
+    dTube(it, x, y, z, s, [sx * 0.34, 0.42, 0], [sx * 0.52, 0.5, 0], 0.032, "#5a5e68");
+    dTube(it, x, y, z, s, [sx * 0.52, 0.5, 0], [sx * 0.34, 0.54, 0], 0.032, "#5a5e68");
+  }
+  // takip (lid) ajar: tilted, slid to one side so sabaw + steam show
+  const lid = new Geo(); lid.cone([0, 0, 0], 0.36, 0.1, 0.14, 22); lid.sphere([0, 0.16, 0], 0.055, 10);
+  it.push({ mesh: mesh(lid), model: M4.trs([x + 0.17 * s, y + 0.58 * s, z + 0.05 * s], 0, [s, s, s], 0.3, -0.34),
+            mat: { color: hx("#c8ccd4"), spec: 0.95, rough: 0.2, outline: 0.009 } });
+  if (dyn) dyn.push({ kind: "smoke", x: x - 0.12 * s, y: y + 0.62 * s, z, s: 0.55 * s }); // singaw
+}
+function kawaliDetail(it, x, y, z, s = 1, dyn = null) { // y = base
+  dCyl(it, x, y, z, s, 0, 0.11, 0, 0.52, 0.2, "y", "#2e2e34", { spec: 0.8, rough: 0.35 }, );
+  dEll(it, x, y, z, s, 0, 0.04, 0, 0.44, 0.09, 0.44, "#1e1e24", { spec: 0.5 }, 18);   // rounded bottom
+  dCyl(it, x, y, z, s, 0, 0.215, 0, 0.545, 0.035, "y", "#4a4a52", { spec: 0.9 });     // rim lip
+  dCyl(it, x, y, z, s, 0, 0.2, 0, 0.47, 0.035, "y", "#e8d8a8", { spec: 0.4 });        // sinangag surface
+  const bits = new Geo(), bits2 = new Geo(); seed(1251);
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.4 * s;
+    (i % 3 ? bits : bits2).ellip([x + Math.cos(a) * rr, y + 0.23 * s, z + Math.sin(a) * rr], [0.045 * s, 0.025 * s, 0.035 * s], 7); }
+  addTo(it, bits, { color: hx("#d8a83a"), outline: 0.004 });   // bawang / itlog bits
+  addTo(it, bits2, { color: hx("#4a8a3e"), outline: 0.004 });  // dahon ng sibuyas
+  for (const sx of [-1, 1]) { // loop ear handles
+    dTube(it, x, y, z, s, [sx * 0.5, 0.14, -0.1], [sx * 0.72, 0.2, 0], 0.03, "#2e2e34");
+    dTube(it, x, y, z, s, [sx * 0.72, 0.2, 0], [sx * 0.5, 0.14, 0.1], 0.03, "#2e2e34");
+  }
+  if (dyn) dyn.push({ kind: "smoke", x, y: y + 0.3 * s, z, s: 0.65 * s });
+}
+// ---- kalabaw: grey body, hump, curved horns, ears, tail, rope + bell ----
+function kalabaw(it, x, z, s = 1) { // faces -x (screen right)
+  const skin = "#6e747e", skinD = "#565c66", skinL = "#8a9098";
+  dEll(it, x, 0, z, s, 0, 1.08, 0, 0.98, 0.52, 0.44, skin, {}, 18);                    // body
+  dEll(it, x, 0, z, s, -0.42, 1.48, 0, 0.42, 0.3, 0.36, skin, {}, 14);                 // hump
+  dEll(it, x, 0, z, s, 0.15, 0.82, -0.2, 0.8, 0.36, 0.3, skinL, {}, 14);               // belly light
+  dTube(it, x, 0, z, s, [-0.78, 1.22, 0], [-1.22, 1.0, 0], 0.24, skin);                // neck
+  dEll(it, x, 0, z, s, -1.42, 0.96, 0, 0.36, 0.28, 0.25, skin, {}, 16);                // head
+  dEll(it, x, 0, z, s, -1.74, 0.84, 0, 0.2, 0.18, 0.2, skinD, {}, 14);                 // snout
+  dEll(it, x, 0, z, s, -1.9, 0.88, -0.09, 0.05, 0.04, 0.045, "#2e2a28", {}, 8);        // nostrils
+  dEll(it, x, 0, z, s, -1.9, 0.88, 0.09, 0.05, 0.04, 0.045, "#2e2a28", {}, 8);
+  dEll(it, x, 0, z, s, -1.52, 1.06, -0.24, 0.05, 0.055, 0.035, "#1e1a18", { spec: 0.8 }, 9); // eye (camera side)
+  dEll(it, x, 0, z, s, -1.52, 1.06, 0.24, 0.05, 0.055, 0.035, "#1e1a18", { spec: 0.8 }, 9);
+  for (const sz of [-1, 1]) { // curved horns sweeping out, back, up
+    dTube(it, x, 0, z, s, [-1.34, 1.2, sz * 0.16], [-1.28, 1.34, sz * 0.48], 0.07, "#d8cbb2");
+    dTube(it, x, 0, z, s, [-1.28, 1.34, sz * 0.48], [-1.02, 1.52, sz * 0.62], 0.055, "#e4d8c0");
+    dTube(it, x, 0, z, s, [-1.02, 1.52, sz * 0.62], [-0.78, 1.72, sz * 0.6], 0.038, "#efe4cc");
+    dEll(it, x, 0, z, s, -1.22, 1.08, sz * 0.36, 0.16, 0.07, 0.1, skinD, {}, 10);      // ears
+  }
+  for (const [lx, lz] of [[-0.62, -0.27], [-0.62, 0.27], [0.66, -0.27], [0.66, 0.27]]) {
+    dCyl(it, x, 0, z, s, lx, 0.44, lz, 0.115, 0.88, "y", skin, {}, );
+    dBox(it, x, 0, z, s, lx - 0.1, lx + 0.12, 0, 0.11, lz - 0.1, lz + 0.1, "#3a3632"); // hooves
+  }
+  dTube(it, x, 0, z, s, [0.96, 1.32, 0], [1.14, 0.72, 0.06], 0.045, skinD);             // tail
+  dCone(it, x, 0, z, s, 1.16, 0.42, 0.06, 0.09, 0.02, 0.34, "#3a3632", {}, 9);          // tail tuft (point down via cone up = brush)
+  dTube(it, x, 0, z, s, [-1.78, 0.98, -0.14], [-1.82, 0.72, -0.16], 0.028, "#b89a5e");  // nose rope
+  dTube(it, x, 0, z, s, [-1.8, 0.74, -0.15], [-2.15, 0.06, -0.5], 0.026, "#b89a5e");    // lead rope to peg
+  dCyl(it, x, 0, z, s, -2.18, 0.14, -0.52, 0.05, 0.3, "y", "#6a4a2e");                  // peg
+  dEll(it, x, 0, z, s, -1.05, 0.72, -0.1, 0.09, 0.11, 0.09, "#e8b83a", { spec: 1.1 }, 12); // bell
+}
+
+// ---- bahay na konkreto: plaster walls, yero roof, capiz windows, hagdan ----
+function concreteHouse(it, x, z, s = 1, opts = {}) {
+  const wall = opts.wall || "#f2d8a8", roofCol = opts.roof || "#b84a3a", sign = opts.sign || "BAHAY NI LOLA";
+  const body = new Geo(); body.box(x - 1.65 * s, x + 1.65 * s, 0, 2.55 * s, z - 1.15 * s, z + 1.15 * s, 1.7);
+  addTo(it, body, { tex: concreteTex(), color: hx(wall), outline: 0.016 });
+  dBox(it, x, 0, z, s, -1.72, 1.72, 0, 0.34, -1.22, 1.22, "#8a7a66");                  // base trim
+  for (const sx of [-1, 1]) dBox(it, x, 0, z, s, sx * 1.58 - 0.09, sx * 1.58 + 0.09, 0, 2.55, -1.2, -1.08, "#e8e2d4"); // pilasters
+  const roof = new Geo(); // ridge along x, gable ends at sides
+  roof.hexa([[x - 1.95 * s, 2.5 * s, z + 1.45 * s], [x + 1.95 * s, 2.5 * s, z + 1.45 * s],
+             [x + 1.95 * s, 2.5 * s, z - 1.45 * s], [x - 1.95 * s, 2.5 * s, z - 1.45 * s],
+             [x - 1.95 * s, 3.55 * s, z], [x + 1.95 * s, 3.55 * s, z], [x + 1.95 * s, 3.55 * s, z], [x - 1.95 * s, 3.55 * s, z]], 0.55);
+  addTo(it, roof, { tex: yeroTex(), color: hx(roofCol), outline: 0.016 });
+  dBox(it, x, 0, z, s, -1.98, 1.98, 3.5, 3.62, -0.09, 0.09, "#7a3226");                // ridge cap
+  // capiz windows (front, -z face) with wood frames + sills + flower boxes
+  for (const wx of [-1.02, 1.02]) {
+    addTo(it, picQuad(x + wx * s, 1.72 * s, z - 1.17 * s, 0.92 * s, 1.05 * s),
+      { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.32), mode: 2, toonLight: 0, noShadow: true });
+    const fr = new Geo();
+    fr.box(x + (wx - 0.52) * s, x + (wx + 0.52) * s, 2.28 * s, 2.37 * s, z - 1.22 * s, z - 1.14 * s);
+    fr.box(x + (wx - 0.56) * s, x + (wx + 0.56) * s, 1.12 * s, 1.2 * s, z - 1.26 * s, z - 1.12 * s); // sill
+    fr.box(x + (wx - 0.52) * s, x + (wx - 0.44) * s, 1.18 * s, 2.3 * s, z - 1.22 * s, z - 1.14 * s);
+    fr.box(x + (wx + 0.44) * s, x + (wx + 0.52) * s, 1.18 * s, 2.3 * s, z - 1.22 * s, z - 1.14 * s);
+    addTo(it, fr, { color: hx("#5a3c20"), outline: 0.01 });
+    dBox(it, x, 0, z, s, wx - 0.42, wx + 0.42, 0.94, 1.12, -1.34, -1.16, "#a85a3a");   // flower box
+    const fl = new Geo(); seed(1261 + Math.round(wx * 10));
+    for (let i = 0; i < 7; i++) fl.sphere([x + (wx - 0.34 + i * 0.11) * s, 1.2 * s, z - 1.26 * s], 0.055 * s, 8);
+    addTo(it, fl, { color: hx("#e87ab8"), outline: 0.005 });
+  }
+  // door + porch + hagdan steps
+  addTo(it, new Geo().box(x - 0.4 * s, x + 0.4 * s, 0.3 * s, 2.15 * s, z - 1.2 * s, z - 1.12 * s, 0.8),
+    { tex: woodTex("#7a4a2c", "#33200e", 5, true), color: [1, 1, 1], outline: 0.012 });
+  dBox(it, x, 0, z, s, -0.48, 0.48, 2.12, 2.24, -1.24, -1.1, "#5a3c20");               // door header
+  const knob = new Geo(); knob.sphere([x + 0.28 * s, 1.22 * s, z - 1.24 * s], 0.05 * s, 10);
+  addTo(it, knob, { color: hx("#e8c87a"), spec: 1.2, outline: 0.005 });
+  dBox(it, x, 0, z, s, -0.95, 0.95, 0.22, 0.32, -1.95, -1.1, "#b8b0a0");               // porch slab
+  for (const sx of [-1, 1]) dCyl(it, x, 0, z, s, sx * 0.85, 1.28, -1.85, 0.06, 2.0, "y", "#8a683e");
+  const awn = new Geo(); // slanted porch awning (striped)
+  awn.hexa([[x - 1.05 * s, 2.32 * s, z - 1.05 * s], [x + 1.05 * s, 2.32 * s, z - 1.05 * s],
+            [x + 1.05 * s, 2.05 * s, z - 2.05 * s], [x - 1.05 * s, 2.05 * s, z - 2.05 * s],
+            [x - 1.05 * s, 2.42 * s, z - 1.05 * s], [x + 1.05 * s, 2.42 * s, z - 1.05 * s],
+            [x + 1.05 * s, 2.15 * s, z - 2.05 * s], [x - 1.05 * s, 2.15 * s, z - 2.05 * s]], 0.7);
+  addTo(it, awn, { tex: awningTex("#c83a3a", "#f4ecd8"), color: [1, 1, 1], outline: 0.01 });
+  for (let i = 0; i < 3; i++) dBox(it, x, 0, z, s, -0.55, 0.55, 0, 0.24 - i * 0.075, -2.62 + i * 0.24, -2.38 + i * 0.24, "#a89c8a"); // hagdan
+  if (sign) detailSign(it, x, 2.62 * s, z - 1.52 * s, 1.7 * s, 0.34 * s, [sign], "#f4ecd8", "#7a3226");
+  // paso (pots) flanking the steps
+  for (const dx of [-1.35, 1.35]) {
+    dCyl(it, x, 0, z, s, dx, 0.22, -1.55, 0.24, 0.44, "y", "#a85a3a");
+    dEll(it, x, 0, z, s, dx, 0.66, -1.55, 0.34, 0.3, 0.3, "#35924c", {}, 11);
+    dEll(it, x, 0, z, s, dx - 0.18, 0.54, -1.62, 0.22, 0.2, 0.2, "#57b868", {}, 10);
+  }
+}
+// ---- building row: varied Pinoy colors, awnings, readable Tagalog signage ----
+// front faces at z = frontZ (facing -z / camera). Default row reads, screen
+// left to right (+x to -x): TINDAHAN NI ALING ROSA | BOTIKA | PAARALAN.
+function buildingRow(it, frontZ = 6.4, s = 1, specs = null) {
+  const B = specs || [
+    { x: 3.55, w: 3.5, h: 3.7, col: "#f6c87a", sign: ["TINDAHAN NI ALING ROSA", ["SARI-SARI · BIGAS · KAPE", 0.62]], signBg: "#b8322c", signFg: "#fff4dc", awn: ["#2a9a6a", "#f4ecd8"], kind: "tindahan" },
+    { x: 0, w: 3.3, h: 4.5, col: "#a8d8c8", sign: ["BOTIKA", ["GAMOT · VITAMINS", 0.62]], signBg: "#1e6a4a", signFg: "#ffffff", awn: ["#2a6ac8", "#f4ecd8"], kind: "botika" },
+    { x: -3.55, w: 3.5, h: 3.9, col: "#f2e2b8", sign: ["PAARALAN", ["ELEMENTARYA", 0.66]], signBg: "#1e3a5e", signFg: "#ffd36a", awn: ["#c83a3a", "#f4ecd8"], kind: "paaralan" },
+  ];
+  for (const b of B) {
+    const cx = b.x * s, fz = frontZ, depth = 2.3 * s;
+    const body = new Geo(); body.box(cx - b.w / 2 * s, cx + b.w / 2 * s, 0, b.h * s, fz, fz + depth, 1.8);
+    addTo(it, body, { tex: concreteTex(), color: hx(b.col), outline: 0.016 });
+    dBox(it, cx, 0, fz, s, -b.w / 2 - 0.08, b.w / 2 + 0.08, b.h - 0.16, b.h + 0.06, -0.1, depth / s + 0.1, "#e8e2d4"); // parapet
+    const roof = new Geo();
+    roof.hexa([[cx - (b.w / 2 + 0.15) * s, (b.h + 0.04) * s, fz + depth + 0.15 * s], [cx + (b.w / 2 + 0.15) * s, (b.h + 0.04) * s, fz + depth + 0.15 * s],
+               [cx + (b.w / 2 + 0.15) * s, (b.h + 0.04) * s, fz - 0.15 * s], [cx - (b.w / 2 + 0.15) * s, (b.h + 0.04) * s, fz - 0.15 * s],
+               [cx - (b.w / 2 + 0.15) * s, (b.h + 0.72) * s, fz + depth / 2], [cx + (b.w / 2 + 0.15) * s, (b.h + 0.72) * s, fz + depth / 2],
+               [cx + (b.w / 2 + 0.15) * s, (b.h + 0.72) * s, fz + depth / 2], [cx - (b.w / 2 + 0.15) * s, (b.h + 0.72) * s, fz + depth / 2]], 0.55);
+    addTo(it, roof, { tex: yeroTex(), color: hx(b.kind === "botika" ? "#3a7a8a" : "#a84a3a"), outline: 0.014 });
+    // upper windows: framed glass / capiz, readable at phone size
+    const rows = b.h > 4.1 ? 2 : 1;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < 3; c++) {
+      const wx = cx + (c - 1) * (b.w / 3.1) * s, wy = (b.h - 0.85 - r * 1.15) * s;
+      if (r === 0 && c === 1 && b.kind === "botika") { // green cross window sign
+        dBox(it, wx, 0, fz, s, -0.34, 0.34, wy / s - 0.42, wy / s + 0.42, -0.1, -0.02, "#ffffff");
+        dBox(it, wx, 0, fz, s, -0.11, 0.11, wy / s - 0.32, wy / s + 0.32, -0.14, -0.08, "#1e9a5a", { em: lin("#1e9a5a", 0.35) });
+        dBox(it, wx, 0, fz, s, -0.3, 0.3, wy / s - 0.11, wy / s + 0.11, -0.14, -0.08, "#1e9a5a", { em: lin("#1e9a5a", 0.35) });
+        continue;
+      }
+      dBox(it, wx, 0, fz, s, -0.4, 0.4, wy / s - 0.5, wy / s + 0.5, -0.07, -0.01, "#f4ecd8");
+      if ((c + r) % 2) addTo(it, picQuad(wx, wy, fz - 0.085 * s, 0.68 * s, 0.88 * s),
+        { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.3), mode: 2, toonLight: 0, noShadow: true });
+      else dBox(it, wx, 0, fz, s, -0.34, 0.34, wy / s - 0.44, wy / s + 0.44, -0.1, -0.05, "#8fc0dc", { spec: 0.75, em: lin("#bfe0f2", 0.18) });
+      dBox(it, wx, 0, fz, s, -0.03, 0.03, wy / s - 0.44, wy / s + 0.44, -0.12, -0.08, "#f4ecd8"); // mullion
+    }
+    // sign board (big, auto-fitted) above the shopfront
+    detailSign(it, cx, 2.78 * s, fz - 0.14 * s, (b.w - 0.25) * s, 0.78 * s, b.sign, b.signBg, b.signFg);
+    dBox(it, cx, 0, fz, s, -b.w / 2 + 0.05, b.w / 2 - 0.05, 2.34, 2.42, -0.16, -0.04, "#5a4a3a"); // sign ledge
+    // shopfront opening + door
+    dBox(it, cx, 0, fz, s, -b.w / 2 + 0.22, b.w / 2 - 0.22, 0.06, 2.32, -0.06, 0.02, "#3a2e26");
+    if (b.kind === "tindahan") { // shelves of goods, sacks of bigas
+      const goods = ["#e83a3a", "#f2a81e", "#2a9a6a", "#2a6ac8", "#e87ab8", "#f4ecd8", "#e87a2a"];
+      for (let r = 0; r < 3; r++) {
+        dBox(it, cx, 0, fz, s, -b.w / 2 + 0.34, 0.55, 0.72 + r * 0.52, 0.78 + r * 0.52, -0.3, -0.1, "#7a5a36");
+        for (let i = 0; i < 8; i++) dBox(it, cx, 0, fz, s, -b.w / 2 + 0.42 + i * 0.26, -b.w / 2 + 0.62 + i * 0.26,
+          0.78 + r * 0.52, 1.08 + r * 0.52, -0.28, -0.14, goods[(i + r * 2) % 7], { noShadow: true });
+      }
+      for (let i = 0; i < 3; i++) dEll(it, cx, 0, fz, s, 0.95 + i * 0.02, 0.34 + i * 0.3, -0.42, 0.34, 0.24, 0.26, i % 2 ? "#d8c8a0" : "#b8a27a", {}, 12); // sako
+      dBox(it, cx, 0, fz, s, -b.w / 2 + 0.3, 0.7, 0.3, 0.72, -0.62, -0.34, "#8a6238"); // counter
+    } else { // glass storefront + door
+      dBox(it, cx, 0, fz, s, -b.w / 2 + 0.36, 0.35, 0.35, 2.2, -0.14, -0.08, "#9fc8de", { spec: 0.8, em: lin("#cfe8f4", 0.22) });
+      for (let i = 0; i < 3; i++) dBox(it, cx, 0, fz, s, -b.w / 2 + 0.36 + i * 0.62, -b.w / 2 + 0.42 + i * 0.62, 0.35, 2.2, -0.17, -0.13, "#e8e2d4");
+      if (b.kind === "botika") { const meds = ["#ffffff", "#e87ab8", "#7ac8e8", "#f2d88a"];
+        for (let i = 0; i < 6; i++) dBox(it, cx, 0, fz, s, -1.25 + i * 0.26, -1.05 + i * 0.26, 0.85, 1.18, -0.2, -0.15, meds[i % 4], { noShadow: true }); }
+      if (b.kind === "paaralan") detailSign(it, cx - 0.62 * s, 1.55 * s, fz - 0.2 * s, 1.15 * s, 0.34 * s, ["WELCOME"], "#f4ecd8", "#1e3a5e");
+    }
+    addTo(it, new Geo().box(cx + 0.72 * s, cx + 1.42 * s, 0.04 * s, 2.24 * s, fz - 0.12 * s, fz - 0.04 * s, 0.8),
+      { tex: woodTex("#6a4a2e", "#2e1c0c", 5, true), color: [1, 1, 1], outline: 0.011 }); // door
+    const dk = new Geo(); dk.sphere([cx + 0.86 * s, 1.1 * s, fz - 0.16 * s], 0.045 * s, 9);
+    addTo(it, dk, { color: hx("#e8c87a"), spec: 1.2, outline: 0.005 });
+    for (let i = 0; i < 2; i++) dBox(it, cx, 0, fz, s, 0.62, 1.52, 0, 0.16 - i * 0.07, -0.72 + i * 0.26, -0.46 + i * 0.26, "#a89c8a"); // hagdan
+    // striped awning over shopfront
+    const awn = new Geo();
+    awn.hexa([[cx - (b.w / 2 - 0.05) * s, 2.36 * s, fz - 0.05 * s], [cx + (b.w / 2 - 0.05) * s, 2.36 * s, fz - 0.05 * s],
+              [cx + (b.w / 2 - 0.05) * s, 2.08 * s, fz - 0.95 * s], [cx - (b.w / 2 - 0.05) * s, 2.08 * s, fz - 0.95 * s],
+              [cx - (b.w / 2 - 0.05) * s, 2.46 * s, fz - 0.05 * s], [cx + (b.w / 2 - 0.05) * s, 2.46 * s, fz - 0.05 * s],
+              [cx + (b.w / 2 - 0.05) * s, 2.18 * s, fz - 0.95 * s], [cx - (b.w / 2 - 0.05) * s, 2.18 * s, fz - 0.95 * s]], 0.62);
+    addTo(it, awn, { tex: awningTex(b.awn[0], b.awn[1]), color: [1, 1, 1], outline: 0.01 });
+    dBox(it, cx, 0, fz, s, b.w / 2 - 0.62, b.w / 2 - 0.14, b.h - 1.32, b.h - 0.95, -0.3, -0.04, "#c8ccd4", { spec: 0.5 }); // aircon
+  }
+  // flag pole in front of PAARALAN (screen right, -x end)
+  const fx = -5.45 * s, fz2 = frontZ - 0.85 * s;
+  dCyl(it, fx, 0, fz2, s, 0, 2.1, 0, 0.045, 4.2, "y", "#c8ccd4", { spec: 0.8 });
+  dEll(it, fx, 0, fz2, s, 0, 4.28, 0, 0.07, 0.07, 0.07, "#e8c87a", { spec: 1.1 }, 10);
+  dBox(it, fx, 0, fz2, s, -0.78, -0.04, 3.86, 4.14, -0.02, 0.02, "#2a4a9a");           // watawat: blue stripe
+  dBox(it, fx, 0, fz2, s, -0.78, -0.04, 3.58, 3.86, -0.02, 0.02, "#c8322c");           // red stripe
+  dBox(it, fx, 0, fz2, s, -0.34, -0.04, 3.68, 4.04, -0.035, -0.015, "#ffffff");        // white triangle (block)
+  dEll(it, fx, 0, fz2, s, -0.2, 3.86, -0.045, 0.055, 0.055, 0.02, "#f2c94c", { em: lin("#f2c94c", 0.4) }, 9); // araw
+}
+// ---- bukid: palayan rows (green + gold), pilapil, patubig, panakot ----
+function palayRows(it, x0, x1, z0, z1, colA, colB, sd) {
+  const gA = new Geo(), gB = new Geo(); seed(sd);
+  for (let z = z0; z < z1; z += 0.55) for (let x = x0; x < x1; x += 0.52) {
+    const jx = x + (rnd() - 0.5) * 0.22, jz = z + (rnd() - 0.5) * 0.24, sc = 0.85 + rnd() * 0.5;
+    (rnd() < 0.5 ? gA : gB).cone([jx, 0.03, jz], 0.16 * sc, 0.03, 0.5 * sc, 7);
+    (rnd() < 0.5 ? gB : gA).cone([jx + 0.11, 0.03, jz + 0.06], 0.11 * sc, 0.025, 0.4 * sc, 7);
+  }
+  addTo(it, gA, { color: hx(colA), outline: 0.005 });
+  addTo(it, gB, { color: hx(colB), outline: 0.005 });
+}
+function bukidDetail(it, dyn = null) {
+  TX.bukidG = grassTex("#5c8a46", "#3e6a34", 1301);
+  TX.mudD = dirtTex("#7a5c3a", 1302);
+  TX.waterD = ctex(512, 512, (g) => { g.fillStyle = "#3a7a8c"; g.fillRect(0, 0, 512, 512); seed(1303);
+    for (let i = 0; i < 240; i++) { g.strokeStyle = `rgba(${rnd() < 0.65 ? "215,240,252" : "22,62,80"},${0.14 + rnd() * 0.22})`;
+      g.lineWidth = 2 + rnd() * 3; const x = rnd() * 512, y = rnd() * 512;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 24, y - 5, x + 52 + rnd() * 34, y); g.stroke(); } });
+  addTo(it, new Geo().box(-24, 24, -0.07, -0.02, -8, 34, 5), { tex: TX.bukidG, color: [1, 1, 1] });
+  // paddy water sheets: green plot (screen left, +x) and gold/hinog plot (-x)
+  for (const [x0, x1, tint] of [[0.45, 12, [0.9, 1.05, 0.9]], [-12, -0.45, [1.08, 1.0, 0.82]]]) {
+    const wq = new Geo(); wq.quad([x1, 0.02, 3.3], [x0, 0.02, 3.3], [x0, 0.02, 26], [x1, 0.02, 26], [[0, 0], [8, 0], [8, 15], [0, 15]]);
+    addTo(it, wq, { tex: TX.waterD, color: tint, spec: 1.4, rough: 0.15, noShadow: true });
+  }
+  palayRows(it, 0.75, 8.5, 3.7, 17, "#4f9a3f", "#6cb84c", 1311);        // berdeng palay
+  palayRows(it, -8.5, -0.75, 3.7, 17, "#d8a83a", "#eec95e", 1312);      // hinog na palay (ginto)
+  // pilapil bunds: centre walkway + cross bunds + side bunds
+  addTo(it, new Geo().box(-0.3, 0.3, -0.02, 0.2, 1.2, 26, 1.1), { tex: TX.mudD, color: [1, 1, 1], outline: 0.01 });
+  addTo(it, new Geo().box(-0.2, 0.2, 0.2, 0.24, 1.2, 26, 1.1), { tex: TX.mudD, color: [0.85, 0.82, 0.76], outline: 0.006 });
+  for (const z of [7.6, 12.4, 18]) addTo(it, new Geo().box(-12, 12, -0.02, 0.16, z - 0.28, z + 0.28, 2.2), { tex: TX.mudD, color: [0.96, 0.96, 0.96], outline: 0.008 });
+  for (const x of [-6.2, 6.2]) addTo(it, new Geo().box(x - 0.28, x + 0.28, -0.02, 0.15, 3.3, 26, 2.2), { tex: TX.mudD, color: [0.93, 0.93, 0.93], outline: 0.008 });
+  grassTufts(it, 1313, 70, -6, 6, 3.5, 12, "#4a8a3e", 0.55);
+  // patubig: irrigation channel across the foreground with gate + bamboo pipe
+  const ch = new Geo(); ch.quad([9, 0.045, 2.15], [-9, 0.045, 2.15], [-9, 0.045, 3.15], [9, 0.045, 3.15], [[9, 0], [0, 0], [0, 1], [9, 1]]);
+  addTo(it, ch, { tex: TX.waterD, color: [1.06, 1.06, 1.06], spec: 1.6, rough: 0.12, noShadow: true });
+  for (const z of [2.02, 3.28]) addTo(it, new Geo().box(-9, 9, -0.02, 0.17, z - 0.14, z + 0.14, 1.6), { tex: TX.mudD, color: [1, 1, 1], outline: 0.009 });
+  const gate = new Geo();
+  for (let i = 0; i < 4; i++) gate.box(1.1 + i * 0.32, 1.36 + i * 0.32, 0.02, 0.6, 2.58, 2.68);
+  gate.box(0.94, 2.46, 0.52, 0.65, 2.56, 2.7);
+  for (const x of [0.9, 2.5]) gate.box(x - 0.07, x + 0.07, -0.04, 0.82, 2.54, 2.72);
+  addTo(it, gate, { color: hx("#7a5a36"), outline: 0.011 });
+  const pipe = new Geo(); pipe.cyl([2.1, 0.36, 2.65], 0.11, 2.6, "x", 12);
+  addTo(it, pipe, { color: hx("#a8b06a"), outline: 0.01 });                            // kawayan pipe
+  const fall = new Geo(); fall.box(3.32, 3.48, 0.05, 0.34, 2.56, 2.74);
+  addTo(it, fall, { color: hx("#cfeaf8"), em: lin("#bfe4f8", 0.4), noShadow: true });   // buhos ng tubig
+  if (dyn) { dyn.push({ kind: "water", x: -2.4, y: 0.07, z: 2.65, s: 0.9 }, { kind: "water", x: 3.4, y: 0.07, z: 2.65, s: 0.7 },
+                      { kind: "water", x: 3.2, y: 0.05, z: 6.4, s: 1.1 }, { kind: "water", x: -3.4, y: 0.05, z: 9.5, s: 1.2 }); }
+  // panakot (scarecrow) in the gold plot
+  const px = -3.1, pz = 8.6;
+  dCyl(it, px, 0, pz, 1, 0, 0.85, 0, 0.05, 1.7, "y", "#6a4a2e");
+  dTube(it, px, 0, pz, 1, [-0.72, 1.42, 0], [0.72, 1.34, 0], 0.04, "#6a4a2e");
+  dBox(it, px, 0, pz, 1, -0.34, 0.34, 0.82, 1.52, -0.09, 0.09, "#c83a3a");              // kamiseta
+  dBox(it, px, 0, pz, 1, -0.72, -0.3, 1.26, 1.5, -0.08, 0.08, "#c83a3a");
+  dBox(it, px, 0, pz, 1, 0.3, 0.72, 1.2, 1.44, -0.08, 0.08, "#c83a3a");
+  dEll(it, px, 0, pz, 1, 0, 1.72, 0, 0.21, 0.23, 0.2, "#e8d8a8", {}, 12);              // ulo (sako)
+  dCyl(it, px, 0, pz, 1, 0, 1.92, 0, 0.36, 0.045, "y", "#d8b86a");                      // salakot brim
+  dCone(it, px, 0, pz, 1, 0, 1.93, 0, 0.24, 0.03, 0.2, "#c8a452", {}, 14);
+  const straw = new Geo(); seed(1314);
+  for (let i = 0; i < 16; i++) straw.cyl([px + (rnd() - 0.5) * 1.3, 0.75 + rnd() * 0.5, pz - 0.12], 0.016, 0.4, "y", 5);
+  addTo(it, straw, { color: hx("#e8c95e"), outline: 0.004 });                           // dayami
+}
+
+// ---- sample sets: detailmain / detailbukid / detailkaldero / detailbuilding ----
+function buildDetailMain() { // kubo + concrete house + building row + puno + bato + kaldero fg + ulap
+  const it = [], dyn = []; seed(1401);
+  addTo(it, new Geo().box(-22, 22, -0.07, -0.02, -8, 30, 5), { tex: grassTex("#63a04c", "#43743a", 1402), color: [1, 1, 1] });
+  addTo(it, flatQuad(0, 0.012, 3.4, 1.7, 13), { tex: dirtTex("#c8a878", 1403), color: [1, 1, 1] }); // daang lupa
+  buildingRow(it, 14.6, 0.82);                                                          // malayong building row
+  kuboHouse(it, 2.85, 9.3, 0.92);                                                       // bahay kubo (screen left)
+  concreteHouse(it, -2.9, 9.5, 0.98);                                                   // bahay na konkreto (screen right)
+  punoDetail(it, 3.55, 6.1, 1.0, 1411);
+  palmTree(it, -4.3, 6.6, 0.95); bananaPlant(it, 4.5, 8.2, 0.9); bananaPlant(it, -4.6, 8.6, 0.8);
+  rockCluster(it, -1.82, 1.85, 1.05, 1412);                                             // bato foreground (screen right)
+  const seat = kalanDetail(it, 1.52, 2.05, 1.12, dyn);                                   // kaldero foreground (screen left)
+  kaldero(it, 1.52, seat, 2.05, 1.12, dyn);
+  bunting(it, -4.4, 4.4, 4.15, 5.4, 0.55, 16);
+  grassTufts(it, 1413, 90, -6, 6, 0.4, 8, "#4a8a3e", 1.15);
+  flowers(it, 1414, 34, -5.5, 5.5, 0.6, 7.5);
+  chicken(it, -1.35, 4.6, 0.8, 1); chicken(it, 2.5, 5.2, 0.7, -1);
+  cloudPuffs(it, 1415, 5, 9.2, 21);
+  dyn.push({ kind: "clouds", x: 0, y: 9.6, z: 20, s: 1 });
+  SETS.detailmain = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.detailmain.env.shadowCenter = [0, 0, 4]; SETS.detailmain.env.shadowExtent = 13;
+}
+function buildDetailBukid() { // palayan/pilapil/patubig/kubo/kalabaw/puno/ulap
+  const it = [], dyn = []; seed(1421);
+  bukidDetail(it, dyn);
+  const hills = new Geo(); hills.cone([-15, -0.1, 34], 12, 0.6, 6, 14); hills.cone([14, -0.1, 36], 14, 0.6, 7, 14); hills.cone([0, -0.1, 40], 16, 0.6, 5, 14);
+  addTo(it, hills, { color: hx("#4a7a58"), outline: 0.018 });
+  kuboHouse(it, 3.6, 11.2, 0.88);
+  punoDetail(it, -4.7, 9.8, 1.05, 1422);
+  palmTree(it, 5.4, 13.5, 1.05); palmTree(it, -6.2, 14.5, 1.15);
+  kalabaw(it, -1.38, 5.15, 0.9);                                                        // kalabaw sa pilapil/gold plot edge
+  rockCluster(it, 2.3, 1.35, 0.72, 1423);
+  flowers(it, 1424, 22, -5, 5, 0.5, 2.0);
+  cloudPuffs(it, 1425, 6, 9.6, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.2, z: 22, s: 1.1 });
+  SETS.detailbukid = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.detailbukid.env.shadowCenter = [0, 0, 5]; SETS.detailbukid.env.shadowExtent = 14;
+}
+function buildDetailKaldero() { // close: kaldero + kawali on kalan, apoy/usok
+  const it = [], dyn = []; seed(1431);
+  addTo(it, new Geo().box(-20, 20, -0.07, -0.02, -8, 26, 5), { tex: dirtTex("#9a7f56", 1432), color: [1, 1, 1] });
+  addTo(it, flatQuad(0, 0.012, 6.4, 22, 9), { tex: grassTex("#5c9a4a", "#3e7034", 1433), color: [1, 1, 1] });
+  const fence = new Geo();
+  for (let x = -7; x <= 7; x += 0.55) fence.cyl([x, 0.72, 7.6], 0.09, 1.45, "y", 8);
+  fence.box(-7.2, 7.2, 0.52, 0.62, 7.48, 7.56); fence.box(-7.2, 7.2, 1.1, 1.2, 7.48, 7.56);
+  addTo(it, fence, { color: hx("#b39a5e"), outline: 0.008 });
+  kuboHouse(it, 3.3, 10.6, 0.85);
+  punoDetail(it, -3.9, 7.4, 0.95, 1434);
+  bananaPlant(it, 3.1, 6.4, 0.95); bananaPlant(it, -2.9, 6.0, 0.8);
+  const seatK = kalanDetail(it, -0.62, 3.35, 1.38, dyn);
+  kaldero(it, -0.62, seatK, 3.35, 1.38, dyn);                                           // kaldero (screen right)
+  const seatW = kalanDetail(it, 1.05, 3.0, 1.08, dyn);
+  kawaliDetail(it, 1.05, seatW, 3.0, 1.08, dyn);                                       // kawali (screen left)
+  // mesa na kahoy with gulay + plato (screen-left mid)
+  const mesa = new Geo(); mesa.box(1.55, 2.75, 0.62, 0.7, 4.3, 5.0);
+  for (const [lx, lz] of [[1.65, 4.4], [2.65, 4.4], [1.65, 4.9], [2.65, 4.9]]) mesa.box(lx - 0.05, lx + 0.05, 0, 0.62, lz - 0.05, lz + 0.05);
+  addTo(it, mesa, { tex: woodTex("#8a5c34", "#38200e", 4), color: [1, 1, 1], outline: 0.011 });
+  dEll(it, 1.95, 0, 4.62, 1, 0, 0.82, 0, 0.3, 0.16, 0.26, "#b89a5e", {}, 12);           // bilao/basket of gulay
+  const gulay = new Geo(); seed(1435);
+  for (let i = 0; i < 9; i++) gulay.ellip([1.95 + (rnd() - 0.5) * 0.4, 0.98, 4.62 + (rnd() - 0.5) * 0.3], [0.09, 0.07, 0.08], 8);
+  addTo(it, gulay, { color: hx("#4a9a3e"), outline: 0.006 });
+  dCyl(it, 2.5, 0, 4.6, 1, 0, 0.73, 0, 0.2, 0.035, "y", "#f4f2ec", { spec: 0.6 });       // plato
+  const woodpile = new Geo();
+  for (let i = 0; i < 5; i++) woodpile.cyl([-2.15, 0.11 + Math.floor(i / 3) * 0.19, 3.1 + (i % 3) * 0.24], 0.085, 0.9, "x", 10);
+  addTo(it, woodpile, { color: hx("#6a4630"), outline: 0.01 });                         // panggatong
+  rockCluster(it, -2.3, 1.7, 0.66, 1436);
+  grassTufts(it, 1437, 60, -5.5, 5.5, 0.4, 6.5, "#4a8a3e", 1.7);
+  flowers(it, 1438, 20, -5, 5, 4.8, 7);
+  chicken(it, 2.35, 2.2, 0.75, -1);
+  cloudPuffs(it, 1439, 5, 9.0, 20);
+  dyn.push({ kind: "clouds", x: 0, y: 9.4, z: 19, s: 1 });
+  SETS.detailkaldero = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.detailkaldero.env.shadowCenter = [0, 0, 3.4]; SETS.detailkaldero.env.shadowExtent = 11;
+}
+function buildDetailBuilding() { // building row close with signage + street (jeep passes here)
+  const it = [], dyn = []; seed(1441);
+  addTo(it, flatQuad(0, -0.03, 8, 44, 22), { tex: grassTex("#639a4e", "#43743a", 1442), color: [1, 1, 1] });
+  addTo(it, flatQuad(0, 0.0, 3.55, 44, 3.7), { tex: plainTex("#4a4a52", 7000, 0.14), color: [1, 1, 1] }); // kalsada
+  const line = new Geo(); for (let i = -8; i < 9; i++) line.box(i * 1.6 - 0.42, i * 1.6 + 0.42, 0.012, 0.03, 3.5, 3.68);
+  addTo(it, line, { color: hx("#f4ecd8"), noShadow: true });                            // guhit ng kalsada
+  addTo(it, flatQuad(0, 0.018, 5.85, 44, 1.15), { tex: plainTex("#b8b0a0", 5000, 0.12), color: [1, 1, 1] }); // bangketa
+  const curb = new Geo(); curb.box(-14, 14, 0, 0.09, 5.24, 5.36);
+  addTo(it, curb, { color: hx("#8a8478"), outline: 0.006 });
+  buildingRow(it, 6.45, 1);
+  punoDetail(it, -4.9, 6.0, 0.92, 1443);
+  palmTree(it, 5.1, 6.2, 0.9);
+  rockCluster(it, 4.15, 5.75, 0.6, 1444);
+  bunting(it, -4.6, 4.6, 4.95, 5.3, 0.5, 16);
+  // poste ng kuryente + wires (screen left)
+  dCyl(it, 5.6, 0, 5.9, 1, 0, 2.6, 0, 0.09, 5.2, "y", "#6a5a48");
+  dBox(it, 5.6, 0, 5.9, 1, -0.75, 0.75, 4.72, 4.84, -0.05, 0.05, "#6a5a48");
+  for (const wy of [4.78, 4.55]) for (let i = 0; i < 8; i++) {
+    const x0 = 5.6 - i * 1.55, x1 = 5.6 - (i + 1) * 1.55;
+    dTube(it, 0, 0, 0, 1, [x0, wy - Math.sin(i / 8 * 3.14) * 0.16, 5.9], [x1, wy - Math.sin((i + 1) / 8 * 3.14) * 0.16, 5.9], 0.018, "#2e2a28");
+  }
+  grassTufts(it, 1445, 36, -6, 6, 6.5, 7.5, "#4a8a3e", 0.4);
+  cloudPuffs(it, 1446, 5, 9.4, 21);
+  dyn.push({ kind: "clouds", x: 0, y: 9.8, z: 20, s: 1 });
+  SETS.detailbuilding = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.detailbuilding.env.shadowCenter = [0, 0, 4.2]; SETS.detailbuilding.env.shadowExtent = 13;
+}
+
+// ===== Daniel 2026-12-19: everyday animals (mga hayop na makikita araw-araw) =====
+// True-to-type, side profile, instantly readable at phone size, with motion.
+// Additive/opt-in only: nothing below changes ep2/ep3/ep4/epveh/epdetail sets
+// or the generated characters. The old static kalabaw()/chicken() builders are
+// untouched; the animalXxx builders below supersede them for new episodes.
+//
+// API (all builders share one signature):
+//   animalIbon(list, cx, cz, s, opt)   // also: animalKalabaw, animalKabayo,
+//   animalBaka, animalManok, animalIsda, animalPato, animalAso, animalPusa,
+//   animalKambing, animalBaboy, animalPalaka, animalParuparo, animalTutubi
+//   ANIMALS = { ibon, kalabaw, kabayo, baka, manok, isda, pato, aso, pusa,
+//               kambing, baboy, palaka, paruparo, tutubi }  // dispatch by name
+// Animals face -x (screen right, same as vehicles/kalabaw); opt.flip faces +x.
+// Origin is ground centre under the body (y=0 = lupa/tubig surface), s scales
+// the whole animal (s=1 is roughly life-size next to the cast, slightly
+// cartoon-big for small animals so they read at phone size).
+// opt: { t: seconds (drives all motion), pose, flip, cy: base height,
+//        phase: motion phase offset, speed: motion speed multiplier,
+//        col: main colour override, hen: true (manok), white: true (pato),
+//        saddle/rope/collar/mud: species extras }
+// Poses: "stand" (idle: tail/ear/breath micro-motion), "walk" (leg cycle +
+// head bob; pair with moving cx for travel, match speed so it never slides),
+// "graze" (head down to damo, slow sway), "peck" (manok/ibon), "swim"
+// (pato/isda: bob + paddle/tail wiggle), "fly" (ibon/paruparo/tutubi: wing
+// flap), "perch" (ibon on a branch), "sit" (aso/pusa), "hop" (palaka),
+// "root" (baboy nguso sa lupa), "waddle" (pato lakad).
+// Use in a shot (per-frame, meshes are cached unit shapes, no GL leak):
+//   extra: (lt, u, list) => {
+//     animalManok(list, 0.8 - u * 1.6, 3.4, 0.95, { t: lt, pose: "walk" });
+//     animalPato(list, -1.5, 4.3, 0.9, { t: lt, pose: "swim", cy: 0.05 });
+//   }
+// or bake a still pose into a set: animalBaka(it, -0.6, 4.2, 1, { t: 0.6, pose: "graze" });
+// Sample places (animals added per shot via extra): anibukid (palayan),
+// anipastulan, anibakuran (may pond), aniilog, anipuno, anibahay,
+// anikulungan, anigarden. Sample episode: episodes/epanimal.
+let _aM = null;
+function aMeshes() { // cached unit shapes, transformed per part per frame
+  if (_aM) return _aM;
+  const ell = new Geo(); ell.ellip([0, 0, 0], [1, 1, 1], 18);
+  const box = new Geo(); box.box(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5);
+  const cyl = new Geo(); cyl.cyl([0, 0, 0], 1, 1, "y", 14);
+  const cone = new Geo(); cone.cone([0, -0.5, 0], 1, 0.001, 1, 14); // tip +y
+  const coneF = new Geo(); coneF.cone([0, -0.5, 0], 1, 0.42, 1, 14); // tapered tube
+  return (_aM = { ell: mesh(ell), box: mesh(box), cyl: mesh(cyl), cone: mesh(cone), coneF: mesh(coneF) });
+}
+const aMat = (col, extra = {}) => ({ color: typeof col === "string" ? hx(col) : col, outline: 0.01, ...extra });
+function aRoot(cx, cz, s, opt = {}) {
+  return M4.trs([cx, opt.cy || 0, cz], (opt.flip ? Math.PI : 0) + (opt.yaw || 0), [s, s, s], opt.pitch || 0, opt.tilt || 0);
+}
+function aPart(L, R, kind, x, y, z, sx, sy, sz, col, extra = {}, rot = {}) {
+  L.push({ mesh: aMeshes()[kind], model: M4.mul(R, M4.trs([x, y, z], rot.ry || 0, [sx, sy, sz], rot.rx || 0, rot.rz || 0)), mat: aMat(col, extra) });
+}
+const aEll = (L, R, x, y, z, rx, ry, rz, col, extra, rot) => aPart(L, R, "ell", x, y, z, rx, ry, rz, col, extra, rot);
+const aBox = (L, R, x, y, z, sx, sy, sz, col, extra, rot) => aPart(L, R, "box", x, y, z, sx, sy, sz, col, extra, rot);
+const aCyl = (L, R, x, y, z, r, h, col, extra, rot) => aPart(L, R, "cyl", x, y, z, r, h, r, col, extra, rot);
+const aCone = (L, R, x, y, z, r, h, col, extra, rot) => aPart(L, R, "cone", x, y, z, r, h, r, col, extra, rot);
+// tube between local points a->b (legs, neck, tail, horns, whiskers)
+function aTube(L, R, a, b, r, col, extra = {}, taper = false) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz) || 0.01;
+  const rz = Math.atan2(-dx, dy), rx = Math.atan2(dz, Math.hypot(dx, dy));
+  aPart(L, R, taper ? "coneF" : "cyl", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, len, r, col, extra, { rx, rz });
+}
+// rotate point p around pivot: Z = head pitch (graze/peck), Y = tail wag, X = wing flap
+const aRotZ = (p, piv, a) => { const dx = p[0] - piv[0], dy = p[1] - piv[1], c = Math.cos(a), s = Math.sin(a); return [piv[0] + dx * c - dy * s, piv[1] + dx * s + dy * c, p[2]]; };
+const aRotY = (p, piv, a) => { const dx = p[0] - piv[0], dz = p[2] - piv[2], c = Math.cos(a), s = Math.sin(a); return [piv[0] + dx * c + dz * s, p[1], piv[2] - dx * s + dz * c]; };
+const aRotX = (p, piv, a) => { const dy = p[1] - piv[1], dz = p[2] - piv[2], c = Math.cos(a), s = Math.sin(a); return [p[0], piv[1] + dy * c - dz * s, piv[2] + dy * s + dz * c]; };
+function aEye(L, R, x, y, z, r = 0.038) { // mata + kislap, both sides get one
+  aEll(L, R, x, y, z, r, r * 1.08, r * 0.55, "#1c1611", { spec: 0.9, outline: 0.004 });
+  aEll(L, R, x - r * 0.32, y + r * 0.38, z - Math.sign(z || -1) * r * 0.42, r * 0.34, r * 0.34, r * 0.2, "#ffffff", { em: lin("#ffffff", 0.85), noShadow: true, outline: 0 });
+}
+const aPh = (opt, k = 1) => (opt.t || 0) * (opt.speed || 1) * k + (opt.phase || 0);
+// walk leg swing: [angle, lift]; lift peaks mid forward-swing so feet clear ground
+const aSwing = (ph, amp = 0.46, lift = 0.1) => [Math.sin(ph) * amp, Math.max(0, -Math.cos(ph)) * lift];
+// articulated leg: hip -> knee (bend) -> foot; foot kinds: hoof|paw|web|toe|none
+function aLeg(L, R, hip, len, r, col, swing = 0, lift = 0, foot = "hoof", footCol = "#3a322c", bend = -0.035) {
+  const fx = hip[0] + Math.sin(swing) * len * 0.94, fy = Math.max(0.015, hip[1] - len * Math.cos(swing)) + lift;
+  const knee = [(hip[0] + fx) / 2 + bend, (hip[1] + fy) / 2 + 0.01, hip[2]];
+  aTube(L, R, hip, knee, r, col, {}, true);
+  aTube(L, R, knee, [fx, fy + 0.02, hip[2]], r * 0.72, col, {}, true);
+  if (foot === "hoof") { aBox(L, R, fx - 0.015, 0.045 + lift, hip[2] - r * 0.55, 0.13, 0.09, r * 0.95, footCol); aBox(L, R, fx - 0.015, 0.045 + lift, hip[2] + r * 0.55, 0.13, 0.09, r * 0.95, footCol); }
+  else if (foot === "paw") { aEll(L, R, fx - 0.03, 0.04 + lift, hip[2], 0.085, 0.045, 0.06, footCol); for (let i = -1; i <= 1; i++) aEll(L, R, fx - 0.1, 0.035 + lift, hip[2] + i * 0.04, 0.035, 0.03, 0.026, footCol); }
+  else if (foot === "web") { aEll(L, R, fx - 0.05, 0.025 + lift, hip[2], 0.13, 0.022, 0.085, footCol); }
+  else if (foot === "toe") { for (const a of [-0.55, 0, 0.55]) aTube(L, R, [fx, 0.03 + lift, hip[2]], [fx - Math.cos(a) * 0.13, 0.015 + lift, hip[2] + Math.sin(a) * 0.11], 0.016, footCol); aTube(L, R, [fx, 0.03 + lift, hip[2]], [fx + 0.08, 0.015 + lift, hip[2]], 0.014, footCol); }
+  return [fx, fy, hip[2]];
+}
+// quadruped legs with diagonal-pair walk cycle; hips: [[x,z] front, [x,z] hind]
+function aQuadLegs(L, R, opt, hipY, len, r, col, foot, footCol, fx, hx2, spread, bendF = -0.04, bendH = 0.05) {
+  const walk = opt.pose === "walk", ph = aPh(opt, 5.2);
+  const legs = [[fx, -spread, 0, bendF], [fx, spread, Math.PI, bendF], [hx2, -spread, Math.PI, bendH], [hx2, spread, 0, bendH]];
+  for (const [lx, lz, off, bend] of legs) {
+    const [sw, lift] = walk ? aSwing(ph + off, 0.42, 0.09) : [0, 0];
+    aLeg(L, R, [lx, hipY, lz], len, r, col, sw, lift, foot, footCol, bend);
+  }
+}
+const aBob = (opt, amp = 0.02) => opt.pose === "walk" ? Math.abs(Math.sin(aPh(opt, 5.2))) * amp : Math.sin(aPh(opt, 1.7)) * 0.006; // hinga / lakad bob
+
+// ---- IBON (maya-style songbird): fly flap / perch / stand / peck ----
+function animalIbon(L, cx, cz, s = 1, opt = {}) {
+  const t = opt.t || 0, pose = opt.pose || "perch";
+  const body = opt.col || "#2e7ac2", wing = "#1e4a8a", belly = "#f6ead2", accent = "#f2a81e";
+  const fly = pose === "fly", R = aRoot(cx, cz, s, { ...opt, tilt: (opt.tilt || 0) + (fly ? 0.32 + Math.sin(aPh(opt, 14)) * 0.05 : pose === "perch" ? -0.38 : -0.12) });
+  const bob = fly ? Math.sin(aPh(opt, 14)) * 0.035 : 0;
+  // buntot: long tail feathers fanning back
+  for (let i = -1; i <= 1; i++) aEll(L, R, 0.52, 0.34 + bob, i * 0.055, 0.34, 0.035, 0.055, i === 0 ? wing : "#2a5fa8", {}, { rz: fly ? 0.12 : 0.55, ry: i * 0.13 });
+  aEll(L, R, 0, 0.42 + bob, 0, 0.4, 0.3, 0.27, body);                                   // katawan
+  aEll(L, R, -0.1, 0.33 + bob, 0, 0.32, 0.22, 0.22, belly);                             // dibdib
+  // pakpak: flap in fly, folded on the sides when perched
+  const flap = fly ? Math.sin(aPh(opt, 14)) * 0.95 : 0;
+  for (const sz of [-1, 1]) {
+    if (fly) {
+      const sh = [0.02, 0.52 + bob, sz * 0.16];
+      const mid = aRotX([0.06, 0.56 + bob, sz * 0.62], sh, sz * flap), tip = aRotX([0.14, 0.58 + bob, sz * 1.08], sh, sz * flap * 1.18);
+      aEll(L, R, mid[0], mid[1], mid[2], 0.3, 0.045, 0.5, wing, {}, { rx: sz * flap, rz: 0.1 });
+      aEll(L, R, tip[0], tip[1], tip[2], 0.22, 0.035, 0.42, "#2a5fa8", {}, { rx: sz * flap * 1.18, rz: 0.22 });
+      aEll(L, R, mid[0] - 0.05, mid[1] + 0.03, mid[2], 0.2, 0.04, 0.34, accent, {}, { rx: sz * flap }); // wing bar
+    } else {
+      aEll(L, R, 0.1, 0.46 + bob, sz * 0.24, 0.34, 0.17, 0.07, wing, {}, { rz: 0.5 });
+      aEll(L, R, 0.02, 0.52 + bob, sz * 0.27, 0.2, 0.09, 0.05, accent, {}, { rz: 0.5 });
+      aEll(L, R, 0.3, 0.3 + bob, sz * 0.2, 0.24, 0.08, 0.05, "#2a5fa8", {}, { rz: 0.62 }); // feather tips
+    }
+  }
+  // ulo: head bob / peck around neck pivot
+  const piv = [-0.3, 0.58 + bob, 0];
+  const peck = pose === "peck" ? 0.25 + 0.85 * Math.pow(0.5 + 0.5 * Math.sin(aPh(opt, 6.4)), 2) : Math.sin(aPh(opt, 2.3)) * 0.07;
+  const hp = (p) => aRotZ(p, piv, peck);
+  let p = hp([-0.46, 0.74 + bob, 0]); aEll(L, R, p[0], p[1], p[2], 0.21, 0.2, 0.18, body);          // ulo
+  p = hp([-0.52, 0.66 + bob, 0]); aEll(L, R, p[0], p[1], p[2], 0.15, 0.13, 0.14, belly);           // pisngi
+  p = hp([-0.42, 0.94 + bob, 0]); aEll(L, R, p[0], p[1], p[2], 0.16, 0.07, 0.05, wing, {}, { rz: 0.7 }); // crest
+  p = hp([-0.72, 0.7 + bob, 0]); aCone(L, R, p[0], p[1], p[2], 0.07, 0.26, accent, {}, { rz: Math.PI / 2 + peck }); // tuka
+  for (const sz of [-1, 1]) { p = hp([-0.56, 0.79 + bob, sz * 0.155]); aEye(L, R, p[0], p[1], p[2], 0.045); }
+  // paa: grip when perched, tucked when flying
+  if (!fly) for (const sz of [-1, 1]) {
+    aTube(L, R, [-0.05, 0.22, sz * 0.1], [-0.05, 0.03, sz * 0.1], 0.022, "#8a6a4a");
+    for (const a of [-0.6, 0, 0.6]) aTube(L, R, [-0.05, 0.03, sz * 0.1], [-0.05 - Math.cos(a) * 0.11, 0.005, sz * 0.1 + Math.sin(a) * 0.09], 0.013, "#8a6a4a");
+  } else for (const sz of [-1, 1]) aEll(L, R, 0.12, 0.16 + bob, sz * 0.09, 0.12, 0.05, 0.05, "#8a6a4a", {}, { rz: 0.4 });
+}
+
+// ---- KALABAW (carabao): curved horns, bell, nose rope, tail swish, graze ----
+function animalKalabaw(L, cx, cz, s = 1, opt = {}) {
+  const skin = opt.col || "#868d96", skinD = "#5f656e", skinL = "#9aa0a8", horn = "#ddd0b4";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.015) });
+  const graze = opt.pose === "graze" ? 0.62 + Math.sin(aPh(opt, 0.9)) * 0.07 : Math.sin(aPh(opt, 1.4)) * 0.045;
+  aQuadLegs(L, R, opt, 0.78, 0.78, 0.115, skin, "hoof", "#37322e", -0.6, 0.64, 0.27);
+  aEll(L, R, 0, 1.08, 0, 0.98, 0.52, 0.44, skin);                                        // katawan
+  aEll(L, R, -0.4, 1.46, 0, 0.44, 0.3, 0.36, skin);                                      // umbok (hump)
+  aEll(L, R, 0.18, 0.8, 0, 0.78, 0.34, 0.36, skinL);                                     // tiyan
+  aEll(L, R, -0.82, 0.92, 0, 0.3, 0.42, 0.3, skinD);                                     // dewlap
+  for (let i = 0; i < 4; i++) aEll(L, R, -0.5 + i * 0.34, 1.52 - Math.abs(i - 1) * 0.05, 0, 0.17, 0.07, 0.2, skinD); // likod ridge
+  // buntot: swish side to side
+  const wag = Math.sin(aPh(opt, 2.6)) * 0.5, tb = [0.95, 1.34, 0];
+  const t1 = aRotY([1.12, 0.85, 0], tb, wag), t2 = aRotY([1.16, 0.48, 0], tb, wag * 1.25);
+  aTube(L, R, tb, t1, 0.042, skinD, {}, true); aTube(L, R, t1, t2, 0.034, skinD, {}, true);
+  aEll(L, R, t2[0], t2[1] - 0.1, t2[2], 0.075, 0.17, 0.075, "#37322e");                  // tuft
+  // ulo + leeg around shoulder pivot (graze lowers the whole head)
+  const piv = [-0.72, 1.24, 0], hp = (p) => aRotZ(p, piv, graze);
+  aTube(L, R, piv, hp([-1.24, 1.02, 0]), 0.25, skin, {}, true);                          // leeg
+  let p = hp([-1.44, 0.97, 0]); aEll(L, R, p[0], p[1], p[2], 0.37, 0.29, 0.26, skin, {}, { rz: graze });   // ulo
+  p = hp([-1.76, 0.85, 0]); aEll(L, R, p[0], p[1], p[2], 0.21, 0.19, 0.21, skinD, {}, { rz: graze });      // nguso
+  for (const sz of [-1, 1]) {
+    p = hp([-1.93, 0.89, sz * 0.09]); aEll(L, R, p[0], p[1], p[2], 0.05, 0.042, 0.045, "#2b2724", { outline: 0.004 }); // butas ilong
+    p = hp([-1.55, 1.08, sz * 0.24]); aEye(L, R, p[0], p[1], p[2], 0.042);
+    // sungay: big crescent sweeping out, back, up (segmented, tapered, ridged)
+    const flick = Math.pow(Math.max(0, Math.sin(aPh(opt, 0.8) + sz)), 8) * 0.16;
+    const ear = hp([-1.24, 1.06, sz * 0.38]); aEll(L, R, ear[0], ear[1] + flick * 0.4, ear[2], 0.17, 0.07, 0.11, skinD, {}, { rz: graze - flick, ry: sz * 0.4 }); // tenga
+    const hpts = [[-1.36, 1.22, sz * 0.17], [-1.42, 1.4, sz * 0.48], [-1.3, 1.58, sz * 0.64], [-1.06, 1.7, sz * 0.62]].map(hp);
+    for (let i = 0; i < hpts.length - 1; i++) aTube(L, R, hpts[i], hpts[i + 1], 0.075 - i * 0.014, i % 2 ? "#cfc0a2" : horn, {}, true);
+  }
+  // kampana (bell) swinging under the neck + lubid sa ilong
+  const bellP = hp([-1.06, 0.66, -0.05]), swing = Math.sin(aPh(opt, opt.pose === "walk" ? 5.2 : 2.2)) * 0.09;
+  aTube(L, R, hp([-1.02, 0.9, -0.05]), [bellP[0] + swing, bellP[1] + 0.08, bellP[2]], 0.025, "#8a6a3a");
+  aEll(L, R, bellP[0] + swing, bellP[1], bellP[2], 0.095, 0.115, 0.095, "#e8b83a", { spec: 1.15, rough: 0.3 });
+  aEll(L, R, bellP[0] + swing, bellP[1] - 0.1, bellP[2], 0.045, 0.04, 0.045, "#8a6a1e", { spec: 0.8 });
+  if (opt.rope !== false) {
+    const n1 = hp([-1.84, 0.96, -0.13]), n2 = hp([-1.88, 0.7, -0.15]);
+    aTube(L, R, n1, n2, 0.026, "#b89a5e");
+    aTube(L, R, n2, [-2.3, 0.05, -0.55], 0.024, "#b89a5e");                              // tali papuntang tulos
+    aCyl(L, R, -2.32, 0.15, -0.56, 0.05, 0.32, "#6a4a2e", {}, { rz: 0.18 });             // tulos (peg)
+  }
+}
+
+// ---- KABAYO (horse): mane, blaze, muzzle, hooves, flowing tail ----
+function animalKabayo(L, cx, cz, s = 1, opt = {}) {
+  const coat = opt.col || "#8a4f2a", dark = "#3a2415", lite = "#a86a3c";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.025) });
+  const graze = opt.pose === "graze" ? 0.95 + Math.sin(aPh(opt, 0.8)) * 0.06
+    : opt.pose === "walk" ? 0.12 + Math.sin(aPh(opt, 5.2)) * 0.09 : Math.sin(aPh(opt, 1.5)) * 0.05;
+  aQuadLegs(L, R, opt, 0.92, 0.92, 0.085, coat, "hoof", "#2e2620", -0.58, 0.62, 0.22, -0.03, 0.07);
+  for (const [lx, lz] of [[-0.58, -0.22], [-0.58, 0.22], [0.62, -0.22], [0.62, 0.22]])
+    aEll(L, R, lx, 0.16, lz, 0.075, 0.1, 0.07, dark);                                    // fetlock
+  aEll(L, R, 0, 1.18, 0, 0.92, 0.46, 0.38, coat);                                        // katawan
+  aEll(L, R, -0.62, 1.22, 0, 0.42, 0.44, 0.36, lite);                                    // dibdib/balikat
+  aEll(L, R, 0.66, 1.24, 0, 0.44, 0.46, 0.37, coat);                                     // puwitan
+  aEll(L, R, 0.1, 0.92, 0, 0.72, 0.3, 0.32, lite);                                       // tiyan
+  if (opt.saddle) { aBox(L, R, -0.02, 1.56, 0, 0.72, 0.1, 0.86, "#c8322c"); aEll(L, R, -0.02, 1.66, 0, 0.3, 0.11, 0.3, "#6a3a1e"); aBox(L, R, -0.02, 1.28, -0.4, 0.09, 0.5, 0.04, "#3a2415"); }
+  // buntot: long flowing, sways
+  const sway = Math.sin(aPh(opt, 2.1)) * 0.16, tb = [1.02, 1.42, 0];
+  let prev = tb;
+  for (let i = 1; i <= 4; i++) { const q = aRotY([1.1 + i * 0.05, 1.42 - i * 0.26, 0], tb, sway * i * 0.55); aTube(L, R, prev, q, 0.085 - i * 0.013, dark, {}, true); prev = q; }
+  aEll(L, R, prev[0], prev[1] - 0.08, prev[2], 0.07, 0.16, 0.07, dark);
+  // leeg + ulo around withers pivot
+  const piv = [-0.66, 1.42, 0], hp = (p) => aRotZ(p, piv, graze);
+  aTube(L, R, piv, hp([-1.08, 1.86, 0]), 0.24, coat, {}, true);                          // leeg
+  aTube(L, R, hp([-0.92, 1.66, 0]), hp([-1.16, 1.94, 0]), 0.19, coat, {}, true);
+  // kiling (mane) along the top of the neck + forelock
+  for (let i = 0; i < 6; i++) { const q = hp([-0.6 - i * 0.1, 1.62 + i * 0.085, -0.1]); aEll(L, R, q[0], q[1], q[2], 0.13, 0.2, 0.07, dark, {}, { rz: graze + 0.65 }); }
+  let p = hp([-1.3, 1.98, 0]); aEll(L, R, p[0], p[1], p[2], 0.3, 0.24, 0.2, coat, {}, { rz: graze + 0.35 });  // ulo
+  p = hp([-1.62, 1.78, 0]); aEll(L, R, p[0], p[1], p[2], 0.3, 0.17, 0.16, lite, {}, { rz: graze + 0.55 });   // nguso (muzzle)
+  p = hp([-1.86, 1.68, 0]); aEll(L, R, p[0], p[1], p[2], 0.13, 0.13, 0.15, "#6a3c20", {}, { rz: graze + 0.55 });
+  for (const sz of [-1, 1]) {
+    p = hp([-1.94, 1.72, sz * 0.08]); aEll(L, R, p[0], p[1], p[2], 0.045, 0.055, 0.04, "#2b1c10", { outline: 0.004 }); // butas ilong
+    p = hp([-1.42, 2.04, sz * 0.17]); aEye(L, R, p[0], p[1], p[2], 0.04);
+    const flick = Math.pow(Math.max(0, Math.sin(aPh(opt, 0.7) + sz * 2)), 8) * 0.35;
+    p = hp([-1.16, 2.24, sz * 0.11]); aCone(L, R, p[0], p[1], p[2], 0.065, 0.24, coat, {}, { rz: graze + 0.25 + flick, rx: sz * 0.18 }); // tenga
+    p = hp([-1.16, 2.22, sz * 0.13]); aCone(L, R, p[0], p[1], p[2], 0.035, 0.16, "#c88a6a", {}, { rz: graze + 0.25 + flick, rx: sz * 0.18 });
+  }
+  p = hp([-1.52, 1.96, -0.13]); aEll(L, R, p[0], p[1], p[2], 0.13, 0.055, 0.03, "#f6f0e2", {}, { rz: graze + 0.6 }); // blaze
+  p = hp([-1.24, 2.2, 0]); aEll(L, R, p[0], p[1], p[2], 0.14, 0.13, 0.12, dark, {}, { rz: graze + 0.4 });          // forelock
+}
+
+// ---- BAKA (cow): patches, pink muzzle, udder, horns, bell collar ----
+function animalBaka(L, cx, cz, s = 1, opt = {}) {
+  const hide = opt.col || "#f2ede2", patch = "#7a4a2e", pink = "#e8a8a0";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.015) });
+  const graze = opt.pose === "graze" ? 0.8 + Math.sin(aPh(opt, 0.85)) * 0.07
+    : opt.pose === "walk" ? 0.1 + Math.sin(aPh(opt, 5.2)) * 0.06 : Math.sin(aPh(opt, 1.3)) * 0.04;
+  aQuadLegs(L, R, opt, 0.74, 0.74, 0.1, hide, "hoof", "#4a3a30", -0.56, 0.6, 0.25);
+  aEll(L, R, 0, 1.04, 0, 0.94, 0.5, 0.43, hide);                                         // katawan
+  aEll(L, R, 0.12, 0.76, 0, 0.74, 0.32, 0.36, "#e6ddcc");                                // tiyan
+  for (const sz of [-1, 1]) { // batik (patches) both sides
+    aEll(L, R, -0.28, 1.18, sz * 0.4, 0.34, 0.27, 0.09, patch, {}, { rz: 0.3 });
+    aEll(L, R, 0.42, 0.98, sz * 0.41, 0.27, 0.22, 0.09, patch, {}, { rz: -0.4 });
+    aEll(L, R, 0.02, 1.34, sz * 0.36, 0.2, 0.15, 0.09, "#3a3230", {}, { rz: 0.15 });
+  }
+  aEll(L, R, 0.52, 0.62, 0, 0.26, 0.2, 0.24, pink);                                      // suso (udder)
+  for (const [tx, tz] of [[0.42, -0.1], [0.42, 0.1], [0.62, -0.1], [0.62, 0.1]]) aCyl(L, R, tx, 0.42, tz, 0.035, 0.14, pink);
+  const wag = Math.sin(aPh(opt, 2.9)) * 0.55, tb = [0.92, 1.3, 0];
+  const t1 = aRotY([1.06, 0.82, 0], tb, wag), t2 = aRotY([1.09, 0.5, 0], tb, wag * 1.3);
+  aTube(L, R, tb, t1, 0.038, hide, {}, true); aTube(L, R, t1, t2, 0.03, hide, {}, true);
+  aEll(L, R, t2[0], t2[1] - 0.1, t2[2], 0.07, 0.16, 0.07, patch);                        // buntot tuft
+  const piv = [-0.7, 1.18, 0], hp = (p) => aRotZ(p, piv, graze);
+  aTube(L, R, piv, hp([-1.14, 1.06, 0]), 0.27, hide, {}, true);                          // leeg
+  aEll(L, R, -0.84, 0.78, 0, 0.24, 0.36, 0.26, "#e6ddcc");                               // dewlap
+  let p = hp([-1.36, 1.08, 0]); aEll(L, R, p[0], p[1], p[2], 0.34, 0.3, 0.27, hide, {}, { rz: graze });     // ulo
+  p = hp([-1.66, 0.94, 0]); aEll(L, R, p[0], p[1], p[2], 0.2, 0.18, 0.22, pink, {}, { rz: graze });         // nguso
+  for (const sz of [-1, 1]) {
+    p = hp([-1.82, 0.98, sz * 0.1]); aEll(L, R, p[0], p[1], p[2], 0.045, 0.04, 0.045, "#8a4a44", { outline: 0.004 });
+    p = hp([-1.48, 1.18, sz * 0.25]); aEye(L, R, p[0], p[1], p[2], 0.044);
+    const flick = Math.pow(Math.max(0, Math.sin(aPh(opt, 0.9) + sz)), 8) * 0.2;
+    p = hp([-1.18, 1.14, sz * 0.42]); aEll(L, R, p[0], p[1] + flick * 0.3, p[2], 0.2, 0.08, 0.12, hide, {}, { rz: graze - flick, ry: sz * 0.5 }); // tenga
+    p = hp([-1.18, 1.12, sz * 0.44]); aEll(L, R, p[0], p[1] + flick * 0.3, p[2], 0.13, 0.05, 0.07, pink, {}, { rz: graze - flick, ry: sz * 0.5 });
+    const hpts = [[-1.3, 1.34, sz * 0.18], [-1.3, 1.48, sz * 0.4], [-1.42, 1.58, sz * 0.52]].map(hp);          // sungay
+    for (let i = 0; i < 2; i++) aTube(L, R, hpts[i], hpts[i + 1], 0.05 - i * 0.016, "#e2d4b8", {}, true);
+  }
+  p = hp([-1.34, 1.38, 0]); aEll(L, R, p[0], p[1], p[2], 0.2, 0.09, 0.18, patch, {}, { rz: graze });         // buhok sa noo
+  if (opt.collar !== false) { // kwelyo + kampana
+    const cc = hp([-1.02, 1.04, 0]);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; aEll(L, R, cc[0] + Math.cos(a) * 0.06, cc[1] + Math.sin(a) * 0.3, Math.cos(a) * 0.32, 0.04, 0.04, 0.04, "#b83a3a", { outline: 0.005 }); }
+    const bp = hp([-1.08, 0.68, -0.04]), sw = Math.sin(aPh(opt, opt.pose === "walk" ? 5.2 : 2.4)) * 0.07;
+    aEll(L, R, bp[0] + sw, bp[1], bp[2], 0.085, 0.1, 0.085, "#e8b83a", { spec: 1.15, rough: 0.3 });
+  }
+}
+
+// ---- MANOK (rooster; opt.hen = inahin): comb, wattle, arched tail, peck ----
+function animalManok(L, cx, cz, s = 1, opt = {}) {
+  const hen = !!opt.hen;
+  const body = opt.col || (hen ? "#b87a44" : "#c85a2a"), hackle = hen ? "#d8a05e" : "#e88a2a";
+  const wingC = hen ? "#9a6236" : "#7a2e2a", tailC = hen ? "#8a552e" : "#1e4a3a";
+  const walk = opt.pose === "walk", ph = aPh(opt, 7);
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + (walk ? Math.abs(Math.sin(ph)) * 0.025 : 0) });
+  // paa: scaly yellow legs, toes, spur (rooster)
+  for (const sz of [-1, 1]) {
+    const [sw, lift] = walk ? aSwing(ph + (sz < 0 ? 0 : Math.PI), 0.5, 0.07) : [sz * 0.06, 0];
+    aLeg(L, R, [0.02, 0.34, sz * 0.11], 0.34, 0.032, "#e8a83a", sw, lift, "toe", "#e8a83a", 0.02);
+    if (!hen) aCone(L, R, 0.1, 0.14, sz * 0.11, 0.02, 0.11, "#d8cbb2", {}, { rz: -Math.PI / 2.4 }); // tahid (spur)
+  }
+  const tilt = hen ? 0.32 : 0.42;
+  aEll(L, R, 0.05, 0.52, 0, 0.42, 0.34, 0.3, body, {}, { rz: tilt });                   // katawan
+  aEll(L, R, -0.18, 0.48, 0, 0.3, 0.28, 0.26, hackle, {}, { rz: tilt });                // dibdib
+  for (const sz of [-1, 1]) { // pakpak: layered feathers on the side
+    aEll(L, R, 0.12, 0.56, sz * 0.27, 0.27, 0.16, 0.07, wingC, {}, { rz: 0.55 });
+    aEll(L, R, 0.2, 0.46, sz * 0.29, 0.26, 0.14, 0.06, hen ? "#c88a52" : "#1e4a3a", {}, { rz: 0.62 });
+    aEll(L, R, 0.3, 0.38, sz * 0.27, 0.2, 0.1, 0.05, tailC, {}, { rz: 0.7 });
+  }
+  // buntot: rooster sickle feathers arching up and over; hen short fan
+  if (!hen) {
+    const sway = Math.sin(aPh(opt, 1.8)) * 0.05;
+    for (let i = 0; i < 6; i++) {
+      const a = -0.5 + i * 0.22, base = [0.4, 0.72, (i - 2.5) * 0.045];
+      const mid = [0.72 + Math.sin(a) * 0.12, 1.14 + Math.cos(a * 1.4) * 0.14, (i - 2.5) * 0.07];
+      const tip = [0.98 + Math.sin(a) * 0.2 + sway, 0.92 - Math.abs(i - 2.5) * 0.05, (i - 2.5) * 0.09];
+      const col = ["#1e4a3a", "#14532e", "#1e3a6a", "#14532e", "#1e4a3a", "#2a5a4a"][i];
+      aTube(L, R, base, mid, 0.045, col, {}, true); aTube(L, R, mid, tip, 0.034, col, {}, true);
+      aEll(L, R, tip[0], tip[1], tip[2], 0.09, 0.16, 0.04, col, {}, { rz: -0.7 });
+    }
+    aEll(L, R, 0.42, 0.76, 0, 0.2, 0.18, 0.2, hackle);                                   // saddle feathers
+  } else {
+    for (let i = -2; i <= 2; i++) aEll(L, R, 0.48, 0.78, i * 0.06, 0.26, 0.11, 0.05, tailC, {}, { rz: -0.85, ry: i * 0.16 });
+  }
+  // leeg + ulo: peck dives to the ground, walk head-bobs forward/back
+  const piv = [-0.26, 0.62, 0];
+  const peck = opt.pose === "peck" ? 0.18 + 1.0 * Math.pow(0.5 + 0.5 * Math.sin(aPh(opt, 6.8)), 2.2)
+    : walk ? 0.12 + Math.sin(ph * 2) * 0.1 : Math.sin(aPh(opt, 2.6)) * 0.08;
+  const hp = (p) => aRotZ(p, piv, peck);
+  aTube(L, R, piv, hp([-0.44, 0.88, 0]), hen ? 0.13 : 0.15, hackle, {}, true);           // leeg (hackle)
+  for (let i = 0; i < 4; i++) { const q = hp([-0.3 - i * 0.05, 0.68 + i * 0.07, -0.1]); aEll(L, R, q[0], q[1], q[2], 0.09, 0.13, 0.05, hackle, {}, { rz: peck + 0.4 }); }
+  let p = hp([-0.52, 0.98, 0]); aEll(L, R, p[0], p[1], p[2], 0.17, 0.16, 0.15, body);    // ulo
+  // palong (comb): row of red bumps
+  const combN = hen ? 3 : 5;
+  for (let i = 0; i < combN; i++) { p = hp([-0.64 + i * 0.075, 1.13 + Math.sin(i / (combN - 1) * Math.PI) * (hen ? 0.03 : 0.06), 0]);
+    aEll(L, R, p[0], p[1], p[2], hen ? 0.045 : 0.062, hen ? 0.06 : 0.095, 0.035, "#d8322c"); }
+  if (!hen) for (const sz of [-1, 1]) { p = hp([-0.6, 0.8, sz * 0.07]); aEll(L, R, p[0], p[1], p[2], 0.06, 0.13, 0.045, "#d8322c", {}, { rz: peck + 0.2 }); } // wattle
+  p = hp([-0.72, 0.95, 0]); aCone(L, R, p[0], p[1], p[2], 0.055, 0.2, "#e8a83a", {}, { rz: Math.PI / 2 + peck }); // tuka
+  for (const sz of [-1, 1]) { p = hp([-0.58, 1.02, sz * 0.13]); aEye(L, R, p[0], p[1], p[2], 0.04); }
+}
+
+// ---- ISDA (tilapia/bangus): scales, fins, tail wiggle swim ----
+function animalIsda(L, cx, cz, s = 1, opt = {}) {
+  const body = opt.col || "#7ab8c8", dark = "#2e6a8a", lite = "#cfeaf2", fin = "#e88a4a";
+  const swim = opt.pose !== "stand", wig = swim ? Math.sin(aPh(opt, 7.5)) : 0;
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + (swim ? Math.sin(aPh(opt, 2.2)) * 0.03 : 0),
+    yaw: (opt.yaw || 0) + wig * 0.14, tilt: (opt.tilt || 0) + (opt.pose === "leap" ? 0.7 : 0) });
+  // buntot: forked tail fin wagging around peduncle
+  const tb = [0.52, 0, 0], wagA = wig * 0.55;
+  const tc = aRotY([0.72, 0, 0], tb, wagA);
+  aTube(L, R, tb, tc, 0.09, dark, {}, true);
+  for (const sy of [-1, 1]) { const tip = aRotY([0.98, sy * 0.24, 0], tb, wagA * 1.25);
+    aEll(L, R, (tc[0] + tip[0]) / 2, (tc[1] + tip[1]) / 2, tip[2], 0.17, 0.13, 0.035, fin, {}, { rz: sy * 0.65, ry: -wagA }); }
+  aEll(L, R, 0, 0, 0, 0.62, 0.34, 0.17, body);                                           // katawan
+  aEll(L, R, -0.08, -0.14, 0, 0.5, 0.2, 0.15, lite);                                    // tiyan
+  aEll(L, R, -0.44, 0.02, 0, 0.26, 0.27, 0.16, body);                                   // ulo
+  for (const sz of [-1, 1]) {
+    // kaliskis: scale rows on both flanks
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++)
+      aEll(L, R, -0.28 + i * 0.17 + (row % 2) * 0.08, 0.14 - row * 0.14, sz * (0.155 - Math.abs(row - 1) * 0.02),
+        0.07, 0.06, 0.02, (i + row) % 2 ? "#9fd0de" : "#5e9ab2", { spec: 0.7, rough: 0.35, outline: 0.004 });
+    aEll(L, R, -0.3, 0.03, sz * 0.16, 0.05, 0.24, 0.03, dark, {}, { rz: 0.25 });         // hasang (gill cover edge)
+    aEye(L, R, -0.56, 0.1, sz * 0.14, 0.055);
+    const flap = swim ? Math.sin(aPh(opt, 7.5) + sz) * 0.5 : 0;                          // palikpik (pectoral)
+    aEll(L, R, -0.18, -0.16, sz * 0.2, 0.17, 0.09, 0.03, fin, {}, { rz: 0.7, rx: sz * (0.5 + flap) });
+  }
+  aEll(L, R, -0.72, -0.06, 0, 0.09, 0.07, 0.09, "#5e9ab2");                             // bibig
+  aEll(L, R, -0.78, -0.04, -0.05, 0.035, 0.03, 0.03, "#2e4a5a", { outline: 0.003 });
+  // dorsal fin with spines + anal fin
+  aEll(L, R, 0.08, 0.34, 0, 0.38, 0.09, 0.035, fin, {}, { rz: 0.12 });
+  for (let i = 0; i < 6; i++) aCone(L, R, -0.24 + i * 0.13, 0.47 - Math.abs(i - 2.5) * 0.02, 0, 0.022, 0.13, dark, {}, { rz: 0.35 });
+  aEll(L, R, 0.34, -0.32, 0, 0.2, 0.1, 0.03, fin, {}, { rz: -0.4 });
+  aEll(L, R, -0.02, 0.05, -0.175, 0.5, 0.028, 0.02, dark, { outline: 0.003 });           // lateral line
+}
+
+// ---- PATO / ITIK (duck): flat bill, webbed feet, swim / waddle ----
+function animalPato(L, cx, cz, s = 1, opt = {}) {
+  const white = !!opt.white, swim = opt.pose === "swim", walk = opt.pose === "walk" || opt.pose === "waddle";
+  const body = opt.col || (white ? "#f6f2e8" : "#a8764a"), headC = white ? "#f6f2e8" : "#3a5a3a";
+  const wingC = white ? "#e2dac8" : "#7a552e", bill = "#f2a81e";
+  const ph = aPh(opt, 8), roll = walk ? Math.sin(ph) * 0.13 : swim ? Math.sin(aPh(opt, 2.4)) * 0.05 : 0;
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + (swim ? Math.sin(aPh(opt, 2.8)) * 0.025 : walk ? Math.abs(Math.sin(ph)) * 0.02 : 0), tilt: (opt.tilt || 0) + roll });
+  if (!swim) for (const sz of [-1, 1]) { // webbed feet (hidden paddling when swimming)
+    const [sw, lift] = walk ? aSwing(ph + (sz < 0 ? 0 : Math.PI), 0.42, 0.06) : [sz * 0.05, 0];
+    aLeg(L, R, [0.05, 0.3, sz * 0.13], 0.3, 0.035, bill, sw, lift, "web", bill, 0.03);
+  } else for (const sz of [-1, 1]) { // paddling feet just under the surface
+    const pad = Math.sin(aPh(opt, 6) + (sz < 0 ? 0 : Math.PI)) * 0.16;
+    aEll(L, R, 0.18 + pad, -0.06, sz * 0.16, 0.14, 0.025, 0.09, bill, {}, { rz: pad * 1.4 });
+  }
+  const by = swim ? 0.12 : 0.44;
+  aEll(L, R, 0.05, by, 0, 0.52, 0.34, 0.32, body, {}, { rz: 0.14 });                     // katawan (bangka shape)
+  aEll(L, R, -0.2, by - 0.1, 0, 0.36, 0.24, 0.27, white ? "#ffffff" : "#c89868");        // dibdib
+  for (const sz of [-1, 1]) { // pakpak folded with speculum patch
+    aEll(L, R, 0.16, by + 0.1, sz * 0.29, 0.36, 0.18, 0.07, wingC, {}, { rz: 0.3 });
+    aEll(L, R, 0.3, by + 0.06, sz * 0.32, 0.16, 0.1, 0.05, white ? "#d8cdb2" : "#2e6a8a", {}, { rz: 0.35 });
+  }
+  aEll(L, R, 0.56, by + 0.2, 0, 0.22, 0.1, 0.14, wingC, {}, { rz: -0.75 });              // buntot pataas
+  // leeg + ulo: head dip when swimming, bob when waddling
+  const piv = [-0.34, by + 0.14, 0];
+  const dip = swim ? 0.12 + Math.max(0, Math.sin(aPh(opt, 1.6))) * 0.38 : walk ? 0.1 + Math.sin(ph * 2) * 0.12 : Math.sin(aPh(opt, 2.2)) * 0.07;
+  const hp = (p) => aRotZ(p, piv, dip);
+  aTube(L, R, piv, hp([-0.52, by + 0.42, 0]), 0.14, headC === body ? body : (white ? body : "#8a6238"), {}, true);
+  if (!white) { const q = hp([-0.5, by + 0.36, 0]); aEll(L, R, q[0], q[1], q[2], 0.15, 0.09, 0.15, "#f6f2e8", {}, { rz: dip }); } // white neck ring
+  let p = hp([-0.62, by + 0.56, 0]); aEll(L, R, p[0], p[1], p[2], 0.2, 0.19, 0.17, headC); // ulo
+  p = hp([-0.88, by + 0.5, 0]); aEll(L, R, p[0], p[1], p[2], 0.19, 0.055, 0.13, bill, {}, { rz: dip + 0.08 }); // tuka flat
+  p = hp([-1.02, by + 0.47, 0]); aEll(L, R, p[0], p[1], p[2], 0.07, 0.045, 0.1, "#d88a1a", {}, { rz: dip + 0.08 });
+  for (const sz of [-1, 1]) { p = hp([-0.68, by + 0.62, sz * 0.15]); aEye(L, R, p[0], p[1], p[2], 0.042); }
+}
+
+// ---- ASO (aspin dog): floppy ears, wagging tail, collar, sit ----
+function animalAso(L, cx, cz, s = 1, opt = {}) {
+  const coat = opt.col || "#c88a52", lite = "#f2e2c8", dark = "#7a4a26", sit = opt.pose === "sit";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.03) });
+  const wag = Math.sin(aPh(opt, opt.pose === "walk" ? 9 : 11)) * 0.65;
+  if (sit) {
+    aEll(L, R, 0.28, 0.34, 0, 0.4, 0.42, 0.32, coat, {}, { rz: 0.5 });                  // puwitan nakaupo
+    for (const sz of [-1, 1]) {
+      aEll(L, R, 0.34, 0.2, sz * 0.3, 0.3, 0.24, 0.14, coat, {}, { rz: 0.4 });           // hita
+      aEll(L, R, 0.02, 0.05, sz * 0.32, 0.2, 0.05, 0.09, lite);                          // paa harap ng hita
+      aLeg(L, R, [-0.3, 0.62, sz * 0.17], 0.62, 0.06, coat, 0, 0, "paw", lite, -0.01);   // front legs straight
+    }
+    aEll(L, R, -0.08, 0.72, 0, 0.42, 0.44, 0.3, coat, {}, { rz: 0.42 });                // katawan pataas
+    aEll(L, R, -0.3, 0.66, 0, 0.24, 0.36, 0.24, lite, {}, { rz: 0.42 });                // dibdib
+  } else {
+    aQuadLegs(L, R, opt, 0.52, 0.52, 0.062, coat, "paw", lite, -0.4, 0.42, 0.17, -0.02, 0.05);
+    aEll(L, R, 0, 0.68, 0, 0.58, 0.32, 0.27, coat);                                     // katawan
+    aEll(L, R, -0.36, 0.7, 0, 0.3, 0.3, 0.25, coat);                                    // balikat
+    aEll(L, R, 0.08, 0.52, 0, 0.44, 0.2, 0.22, lite);                                   // tiyan
+    aEll(L, R, 0.18, 0.82, -0.24, 0.24, 0.18, 0.07, dark, {}, { rz: 0.3 });             // batik
+    aEll(L, R, 0.18, 0.82, 0.24, 0.24, 0.18, 0.07, dark, {}, { rz: 0.3 });
+  }
+  // buntot: up-curved, wagging fast
+  const tb = sit ? [0.58, 0.3, 0] : [0.56, 0.86, 0];
+  const t1 = aRotY([tb[0] + 0.24, tb[1] + 0.24, 0], tb, wag), t2 = aRotY([tb[0] + 0.3, tb[1] + 0.5, 0], tb, wag * 1.35);
+  aTube(L, R, tb, t1, 0.055, coat, {}, true); aTube(L, R, t1, t2, 0.045, lite, {}, true);
+  // ulo
+  const piv = sit ? [-0.34, 1.02, 0] : [-0.52, 0.86, 0];
+  const nod = opt.pose === "walk" ? Math.sin(aPh(opt, 5.2)) * 0.08 : Math.sin(aPh(opt, 2)) * 0.05;
+  const hp = (p) => aRotZ(p, piv, nod);
+  aTube(L, R, piv, hp([piv[0] - 0.18, piv[1] + 0.14, 0]), 0.17, coat, {}, true);        // leeg
+  let p = hp([piv[0] - 0.3, piv[1] + 0.24, 0]); aEll(L, R, p[0], p[1], p[2], 0.24, 0.22, 0.2, coat); // ulo
+  p = hp([piv[0] - 0.54, piv[1] + 0.13, 0]); aEll(L, R, p[0], p[1], p[2], 0.2, 0.13, 0.14, lite, {}, { rz: nod }); // nguso
+  p = hp([piv[0] - 0.72, piv[1] + 0.18, 0]); aEll(L, R, p[0], p[1], p[2], 0.07, 0.06, 0.075, "#241a14", { spec: 0.9 }); // ilong
+  if (opt.pose !== "walk") { p = hp([piv[0] - 0.58, piv[1] - 0.04, -0.03]); aEll(L, R, p[0], p[1], p[2], 0.07, 0.13, 0.055, "#e87a8a", {}, { rz: nod + 0.25 }); } // dila
+  for (const sz of [-1, 1]) {
+    p = hp([piv[0] - 0.38, piv[1] + 0.32, sz * 0.17]); aEye(L, R, p[0], p[1], p[2], 0.045);
+    const flop = Math.sin(aPh(opt, opt.pose === "walk" ? 5.2 : 2) + sz) * 0.12;
+    p = hp([piv[0] - 0.14, piv[1] + 0.3, sz * 0.2]); aEll(L, R, p[0], p[1], p[2], 0.11, 0.24, 0.06, dark, {}, { rz: nod + 0.35 + flop, rx: sz * 0.25 }); // tenga bagsak
+  }
+  if (opt.collar !== false) { // kwelyo + tag
+    const c = hp([piv[0] - 0.1, piv[1] + 0.06, 0]);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; aEll(L, R, c[0] + Math.sin(a) * 0.05, c[1] + Math.cos(a) * 0.21, Math.sin(a) * 0.22, 0.038, 0.038, 0.038, "#c8322c", { outline: 0.005 }); }
+    aCyl(L, R, c[0] - 0.06, c[1] - 0.26, -0.05, 0.045, 0.02, "#e8b83a", { spec: 1.1 }, { rx: Math.PI / 2 });
+  }
+}
+
+// ---- PUSA (cat): pointy ears, whiskers, stripes, tail sway, sit ----
+function animalPusa(L, cx, cz, s = 1, opt = {}) {
+  const coat = opt.col || "#e88a3a", lite = "#f8ecd8", dark = "#b85e22", sit = opt.pose === "sit";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.018) });
+  const sway = Math.sin(aPh(opt, 2.4)) * 0.4;
+  if (sit) {
+    aEll(L, R, 0.24, 0.3, 0, 0.36, 0.38, 0.28, coat, {}, { rz: 0.45 });
+    for (const sz of [-1, 1]) {
+      aEll(L, R, 0.3, 0.18, sz * 0.26, 0.27, 0.22, 0.12, coat, {}, { rz: 0.35 });
+      aEll(L, R, 0.0, 0.045, sz * 0.28, 0.18, 0.045, 0.08, lite);
+      aLeg(L, R, [-0.26, 0.56, sz * 0.15], 0.56, 0.05, coat, 0, 0, "paw", lite, -0.01);
+    }
+    aEll(L, R, -0.06, 0.64, 0, 0.38, 0.4, 0.26, coat, {}, { rz: 0.4 });
+    aEll(L, R, -0.26, 0.58, 0, 0.2, 0.32, 0.2, lite, {}, { rz: 0.4 });
+  } else {
+    aQuadLegs(L, R, opt, 0.44, 0.44, 0.05, coat, "paw", lite, -0.36, 0.38, 0.15, -0.02, 0.04);
+    aEll(L, R, 0, 0.58, 0, 0.54, 0.27, 0.23, coat);
+    aEll(L, R, 0.06, 0.44, 0, 0.4, 0.17, 0.19, lite);
+    for (let i = 0; i < 4; i++) aEll(L, R, -0.3 + i * 0.2, 0.8, 0, 0.055, 0.1, 0.2, dark, {}, { rz: 0.15 }); // guhit likod
+  }
+  // buntot: long, up with curled tip, striped
+  const tb = sit ? [0.5, 0.26, 0] : [0.52, 0.72, 0];
+  let prev = tb;
+  for (let i = 1; i <= 4; i++) {
+    const q = aRotY([tb[0] + 0.16 + i * 0.05 - (i > 2 ? (i - 2) * 0.09 : 0), tb[1] + i * 0.2, 0], tb, sway * i * 0.4);
+    aTube(L, R, prev, q, 0.048 - i * 0.005, i % 2 ? coat : dark, {}, true); prev = q;
+  }
+  aEll(L, R, prev[0], prev[1] + 0.03, prev[2], 0.05, 0.07, 0.05, lite);
+  // ulo
+  const piv = sit ? [-0.3, 0.92, 0] : [-0.46, 0.74, 0];
+  const nod = Math.sin(aPh(opt, 1.8)) * 0.05, hp = (p) => aRotZ(p, piv, nod);
+  aTube(L, R, piv, hp([piv[0] - 0.14, piv[1] + 0.12, 0]), 0.15, coat, {}, true);
+  let p = hp([piv[0] - 0.26, piv[1] + 0.22, 0]); aEll(L, R, p[0], p[1], p[2], 0.22, 0.2, 0.19, coat); // ulo
+  p = hp([piv[0] - 0.42, piv[1] + 0.12, 0]); aEll(L, R, p[0], p[1], p[2], 0.13, 0.1, 0.13, lite);    // nguso
+  p = hp([piv[0] - 0.54, piv[1] + 0.16, 0]); aCone(L, R, p[0], p[1], p[2], 0.035, 0.06, "#e87a8a", {}, { rz: Math.PI / 2 + nod }); // ilong
+  for (const sz of [-1, 1]) {
+    p = hp([piv[0] - 0.36, piv[1] + 0.28, sz * 0.15]); aEye(L, R, p[0], p[1], p[2], 0.048);
+    p = hp([piv[0] - 0.36, piv[1] + 0.28, sz * 0.185]); aEll(L, R, p[0], p[1], p[2], 0.016, 0.04, 0.012, "#1c3a1c", { outline: 0 }); // slit pupil hint
+    const twitch = Math.pow(Math.max(0, Math.sin(aPh(opt, 0.9) + sz * 3)), 8) * 0.3;
+    p = hp([piv[0] - 0.16, piv[1] + 0.46, sz * 0.13]); aCone(L, R, p[0], p[1], p[2], 0.09, 0.24, coat, {}, { rz: nod + 0.18 + twitch, rx: sz * 0.22 }); // tenga
+    p = hp([piv[0] - 0.18, piv[1] + 0.44, sz * 0.15]); aCone(L, R, p[0], p[1], p[2], 0.05, 0.16, "#f2b8c8", {}, { rz: nod + 0.18 + twitch, rx: sz * 0.22 });
+    for (let i = 0; i < 3; i++) { // bigote (whiskers)
+      const a = hp([piv[0] - 0.48, piv[1] + 0.12 + (i - 1) * 0.035, sz * 0.08]);
+      const b = hp([piv[0] - 0.82, piv[1] + 0.16 + (i - 1) * 0.09, sz * 0.3]);
+      aTube(L, R, a, b, 0.006, "#ffffff", { em: lin("#ffffff", 0.35), noShadow: true, outline: 0 });
+    }
+  }
+  for (let i = 0; i < 3; i++) { p = hp([piv[0] - 0.3 + i * 0.09, piv[1] + 0.4, 0]); aEll(L, R, p[0], p[1], p[2], 0.03, 0.06, 0.1, dark, { outline: 0.004 }); } // noo stripes
+}
+
+// ---- KAMBING (goat): curved horns, beard, droopy ears, up tail ----
+function animalKambing(L, cx, cz, s = 1, opt = {}) {
+  const coat = opt.col || "#e8e0d0", patch = "#8a6a4a", dark = "#5e4630";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.02) });
+  const graze = opt.pose === "graze" ? 0.85 + Math.sin(aPh(opt, 1.1)) * 0.09
+    : opt.pose === "browse" ? -0.35 + Math.sin(aPh(opt, 1.6)) * 0.08 : Math.sin(aPh(opt, 1.6)) * 0.05;
+  aQuadLegs(L, R, opt, 0.62, 0.62, 0.065, coat, "hoof", "#3a322c", -0.42, 0.44, 0.19, -0.02, 0.04);
+  aEll(L, R, 0, 0.86, 0, 0.66, 0.38, 0.3, coat);                                         // katawan
+  aEll(L, R, 0.06, 0.64, 0, 0.52, 0.24, 0.26, "#d8cdb8");                                // tiyan
+  for (const sz of [-1, 1]) aEll(L, R, 0.24, 0.98, sz * 0.28, 0.26, 0.2, 0.07, patch, {}, { rz: 0.3 }); // batik
+  aEll(L, R, 0.4, 0.52, 0, 0.16, 0.14, 0.15, "#e8b8b0");                                 // suso
+  const wag = Math.sin(aPh(opt, 6)) * 0.4, tb = [0.64, 1.06, 0];
+  const tt = aRotY([0.82, 1.34, 0], tb, wag);
+  aTube(L, R, tb, tt, 0.045, coat, {}, true); aEll(L, R, tt[0], tt[1], tt[2], 0.06, 0.1, 0.06, patch); // buntot pataas
+  const piv = [-0.5, 1.0, 0], hp = (p) => aRotZ(p, piv, graze);
+  aTube(L, R, piv, hp([-0.78, 1.24, 0]), 0.17, coat, {}, true);                          // leeg
+  let p = hp([-0.94, 1.34, 0]); aEll(L, R, p[0], p[1], p[2], 0.24, 0.2, 0.17, coat, {}, { rz: graze + 0.3 }); // ulo
+  p = hp([-1.16, 1.22, 0]); aEll(L, R, p[0], p[1], p[2], 0.15, 0.12, 0.12, "#d8cdb8", {}, { rz: graze + 0.4 }); // nguso
+  p = hp([-1.14, 1.04, 0]); aCone(L, R, p[0], p[1], p[2], 0.06, 0.26, dark, {}, { rz: graze + Math.PI });      // balbas (beard)
+  for (const sz of [-1, 1]) {
+    p = hp([-1.28, 1.26, sz * 0.06]); aEll(L, R, p[0], p[1], p[2], 0.035, 0.03, 0.035, "#4a3a30", { outline: 0.003 });
+    p = hp([-1.02, 1.42, sz * 0.16]); aEye(L, R, p[0], p[1], p[2], 0.04);
+    p = hp([-0.8, 1.3, sz * 0.26]); aEll(L, R, p[0], p[1], p[2], 0.09, 0.2, 0.06, patch, {}, { rz: graze + 0.5, rx: sz * 0.5 }); // tenga bagsak
+    const hpts = [[-0.86, 1.5, sz * 0.1], [-0.7, 1.66, sz * 0.13], [-0.46, 1.68, sz * 0.14], [-0.3, 1.58, sz * 0.14]].map(hp); // sungay paatras
+    for (let i = 0; i < 3; i++) aTube(L, R, hpts[i], hpts[i + 1], 0.042 - i * 0.009, i % 2 ? "#b8a888" : "#cfc0a2", {}, true);
+  }
+  if (opt.collar !== false) { const bp = hp([-0.72, 0.98, -0.03]), sw = Math.sin(aPh(opt, 3)) * 0.05;
+    aEll(L, R, bp[0] + sw, bp[1], bp[2], 0.06, 0.075, 0.06, "#e8b83a", { spec: 1.1, rough: 0.3 }); }
+}
+
+// ---- BABOY (pig): snout disc, curly tail, floppy ears, rooting ----
+function animalBaboy(L, cx, cz, s = 1, opt = {}) {
+  const skin = opt.col || "#f2b8c4", dark = "#d88a9c", snout = "#e87a96";
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + aBob(opt, 0.018) });
+  const root = opt.pose === "root" || opt.pose === "graze";
+  const nod = root ? 0.55 + Math.sin(aPh(opt, 3.4)) * 0.16 : Math.sin(aPh(opt, 1.7)) * 0.05;
+  aQuadLegs(L, R, opt, 0.4, 0.4, 0.085, skin, "hoof", "#8a5a66", -0.42, 0.44, 0.24, -0.015, 0.03);
+  aEll(L, R, 0, 0.68, 0, 0.72, 0.44, 0.4, skin);                                         // katawan bilog
+  aEll(L, R, 0.05, 0.48, 0, 0.58, 0.3, 0.34, "#f8ccd4");                                 // tiyan
+  if (opt.mud) for (const sz of [-1, 1]) { aEll(L, R, 0.2, 0.66, sz * 0.39, 0.18, 0.13, 0.06, "#9a7a52", {}, { rz: 0.4 }); aEll(L, R, -0.3, 0.52, sz * 0.37, 0.13, 0.1, 0.06, "#8a6a44", {}, { rz: -0.3 }); }
+  // buntot: tight curl (spiral of small tubes)
+  const wag = Math.sin(aPh(opt, 5)) * 0.3; let prev = [0.7, 0.92, 0];
+  for (let i = 1; i <= 7; i++) { const a = i / 7 * 5.2;
+    const q = aRotY([0.78 + Math.cos(a) * 0.09, 0.98 + Math.sin(a) * 0.09 + i * 0.012, Math.sin(a) * 0.02], [0.7, 0.92, 0], wag);
+    aTube(L, R, prev, q, 0.026, dark); prev = q; }
+  const piv = [-0.56, 0.78, 0], hp = (p) => aRotZ(p, piv, nod);
+  let p = hp([-0.82, 0.76, 0]); aEll(L, R, p[0], p[1], p[2], 0.34, 0.32, 0.3, skin, {}, { rz: nod });   // ulo
+  p = hp([-1.14, 0.68, 0]); aCyl(L, R, p[0], p[1], p[2], 0.16, 0.14, snout, {}, { rz: Math.PI / 2 + nod }); // nguso disc
+  for (const sz of [-1, 1]) {
+    p = hp([-1.22, 0.7, sz * 0.07]); aEll(L, R, p[0], p[1], p[2], 0.04, 0.055, 0.04, "#a84a62", { outline: 0.003 }); // butas ilong
+    p = hp([-0.92, 0.9, sz * 0.27]); aEye(L, R, p[0], p[1], p[2], 0.04);
+    const flop = Math.sin(aPh(opt, opt.pose === "walk" ? 5.2 : 2.2) + sz) * 0.14;
+    p = hp([-0.66, 1.06, sz * 0.2]); aEll(L, R, p[0], p[1], p[2], 0.14, 0.2, 0.06, dark, {}, { rz: nod - 0.5 + flop, rx: sz * 0.45 }); // tenga
+    p = hp([-0.68, 1.04, sz * 0.23]); aEll(L, R, p[0], p[1], p[2], 0.09, 0.14, 0.04, "#f8ccd4", {}, { rz: nod - 0.5 + flop, rx: sz * 0.45 });
+  }
+}
+
+// ---- PALAKA (frog): eye bumps, throat sac, folded hind legs, hop ----
+function animalPalaka(L, cx, cz, s = 1, opt = {}) {
+  const skin = opt.col || "#4aa84e", lite = "#cfe8a8", dark = "#2e7a38";
+  const hop = opt.pose === "hop", u = hop ? (aPh(opt, 0.55) % 1) : 0;
+  const air = hop ? Math.sin(u * Math.PI) : 0;
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + air * 0.55, tilt: (opt.tilt || 0) + (hop ? Math.cos(u * Math.PI) * 0.5 : 0) });
+  const croak = 0.5 + 0.5 * Math.sin(aPh(opt, 2.6));
+  aEll(L, R, 0, 0.3, 0, 0.42, 0.3, 0.34, skin, {}, { rz: 0.18 });                       // katawan
+  aEll(L, R, -0.14, 0.2, 0, 0.32, 0.2, 0.27, lite, {}, { rz: 0.18 });                   // tiyan
+  for (let i = 0; i < 5; i++) aEll(L, R, -0.2 + i * 0.14, 0.56 - Math.abs(i - 2) * 0.03, (i % 2 ? 0.12 : -0.12), 0.06, 0.04, 0.06, dark, { outline: 0.004 }); // batik likod
+  aEll(L, R, -0.4, 0.34, 0, 0.24, 0.2, 0.28, skin);                                      // ulo malapad
+  aEll(L, R, -0.56, 0.26, 0, 0.1, 0.05, 0.2, dark, { outline: 0.004 });                  // bibig malapad
+  aEll(L, R, -0.42, 0.14, 0, 0.16 + croak * 0.07, 0.12 + croak * 0.08, 0.17, "#e8f2c8"); // lalamunan (throat sac)
+  for (const sz of [-1, 1]) {
+    aEll(L, R, -0.42, 0.56, sz * 0.17, 0.11, 0.11, 0.11, skin);                          // eye bump
+    aEye(L, R, -0.48, 0.58, sz * 0.2, 0.075);
+    // hind leg: big folded thigh, shin, long toes (extends in hop)
+    const ext = air * 0.5;
+    aEll(L, R, 0.3, 0.3, sz * 0.34, 0.3, 0.2, 0.13, skin, {}, { rz: 0.5 - ext * 0.6 });
+    aTube(L, R, [0.42, 0.18, sz * 0.38], [0.18 + ext, 0.06 + ext * 0.3, sz * 0.4], 0.055, skin, {}, true);
+    for (let i = 0; i < 3; i++) aTube(L, R, [0.18 + ext, 0.05 + ext * 0.3, sz * 0.4],
+      [0.02 + ext - i * 0.03, 0.02 + ext * 0.3, sz * (0.4 + (i - 1) * 0.09)], 0.018, dark);
+    // front leg straight down with toe discs
+    aTube(L, R, [-0.3, 0.32, sz * 0.24], [-0.34, 0.04, sz * 0.26], 0.045, skin, {}, true);
+    for (let i = 0; i < 3; i++) aEll(L, R, -0.44 - (i === 1 ? 0.04 : 0), 0.03, sz * 0.26 + (i - 1) * 0.07, 0.045, 0.025, 0.035, lite);
+  }
+}
+
+// ---- PARUPARO (butterfly): 4 spotted wings, antennae, hover flap ----
+function animalParuparo(L, cx, cz, s = 1, opt = {}) {
+  const wingC = opt.col || "#f28a2a", edge = "#2e2620";
+  const flap = Math.sin(aPh(opt, 16)) * 0.95;
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + Math.sin(aPh(opt, 3.2)) * 0.06, tilt: (opt.tilt || 0) + 0.25 });
+  aTube(L, R, [-0.3, 0, 0], [0.42, -0.04, 0], 0.055, edge, {}, true);                    // katawan
+  for (let i = 0; i < 4; i++) aEll(L, R, -0.05 + i * 0.13, -0.01, 0, 0.045, 0.06, 0.06, i % 2 ? "#4a3a2a" : edge, { outline: 0.004 });
+  aEll(L, R, -0.38, 0.03, 0, 0.09, 0.09, 0.09, edge);                                    // ulo
+  for (const sz of [-1, 1]) {
+    aEye(L, R, -0.44, 0.06, sz * 0.07, 0.04);
+    const a1 = [-0.44, 0.1, sz * 0.04], a2 = [-0.66, 0.34, sz * 0.16];
+    aTube(L, R, a1, a2, 0.012, edge, { outline: 0.003 }); aEll(L, R, a2[0], a2[1], a2[2], 0.035, 0.035, 0.035, wingC); // antena
+    const sh = [-0.05, 0.05, sz * 0.05];
+    const fore = aRotX([-0.18, 0.1, sz * 0.52], sh, sz * flap), hind = aRotX([0.3, 0.02, sz * 0.44], sh, sz * flap * 0.92);
+    aEll(L, R, fore[0], fore[1], fore[2], 0.34, 0.018, 0.5, edge, { outline: 0.006 }, { rx: sz * flap, rz: 0.25 });   // pakpak harap (gilid itim)
+    aEll(L, R, fore[0], fore[1] + 0.03, fore[2], 0.28, 0.032, 0.42, wingC, { outline: 0.005 }, { rx: sz * flap, rz: 0.25 });
+    aEll(L, R, fore[0], fore[1] - 0.03, fore[2], 0.28, 0.032, 0.42, wingC, { outline: 0.005 }, { rx: sz * flap, rz: 0.25 });
+    aEll(L, R, hind[0], hind[1], hind[2], 0.3, 0.018, 0.42, edge, { outline: 0.006 }, { rx: sz * flap * 0.92, rz: -0.3 });
+    aEll(L, R, hind[0], hind[1] + 0.03, hind[2], 0.24, 0.032, 0.34, "#f2b84a", { outline: 0.005 }, { rx: sz * flap * 0.92, rz: -0.3 });
+    aEll(L, R, hind[0], hind[1] - 0.03, hind[2], 0.24, 0.032, 0.34, "#f2b84a", { outline: 0.005 }, { rx: sz * flap * 0.92, rz: -0.3 });
+    for (const [wx, wz] of [[-0.3, 0.62], [-0.05, 0.78], [0.36, 0.56]]) {                // batik sa pakpak
+      const q = aRotX([wx, 0.13, sz * wz], sh, sz * flap);
+      aEll(L, R, q[0], q[1], q[2], 0.07, 0.03, 0.07, "#ffffff", { em: lin("#ffffff", 0.3), noShadow: true, outline: 0 });
+    }
+    for (let i = 0; i < 3; i++) aTube(L, R, [-0.15 + i * 0.14, -0.05, sz * 0.05], [-0.2 + i * 0.16, -0.3, sz * 0.16], 0.012, edge, { outline: 0.003 }); // paa
+  }
+}
+
+// ---- TUTUBI (dragonfly): long segmented abdomen, big eyes, 4 glass wings ----
+function animalTutubi(L, cx, cz, s = 1, opt = {}) {
+  const body = opt.col || "#2a8ac8", dark = "#1e4a6a";
+  const flap = Math.sin(aPh(opt, 34)) * 0.4;
+  const R = aRoot(cx, cz, s, { ...opt, cy: (opt.cy || 0) + Math.sin(aPh(opt, 4.5)) * 0.04, tilt: (opt.tilt || 0) + 0.12 });
+  for (let i = 0; i < 8; i++) aEll(L, R, 0.12 + i * 0.13, -i * 0.012, 0, 0.115 - i * 0.008, 0.06 - i * 0.004, 0.055 - i * 0.004,
+    i % 2 ? dark : body, { spec: 0.8, rough: 0.3, outline: 0.004 });                    // buntot mahaba
+  aEll(L, R, -0.08, 0.02, 0, 0.2, 0.14, 0.13, body, { spec: 0.8, rough: 0.3 });         // dibdib
+  aEll(L, R, -0.34, 0.06, 0, 0.13, 0.12, 0.16, dark);                                    // ulo
+  for (const sz of [-1, 1]) {
+    aEll(L, R, -0.4, 0.1, sz * 0.1, 0.09, 0.1, 0.09, "#123a2a", { spec: 1.2, rough: 0.2 }); // malaking mata
+    aEll(L, R, -0.46, 0.15, sz * 0.14, 0.03, 0.03, 0.03, "#ffffff", { em: lin("#ffffff", 0.8), noShadow: true, outline: 0 });
+    const sh = [-0.08, 0.12, sz * 0.08];
+    const fore = aRotX([-0.22, 0.16, sz * 0.66], sh, sz * flap), hind = aRotX([0.18, 0.14, sz * 0.62], sh, -sz * flap);
+    aEll(L, R, fore[0], fore[1], fore[2], 0.16, 0.012, 0.62, "#d8f0f8", { em: lin("#cfeaf8", 0.35), noShadow: true, outline: 0.003 }, { rx: sz * flap, rz: 0.3 });
+    aEll(L, R, hind[0], hind[1], hind[2], 0.2, 0.012, 0.58, "#c8e4f2", { em: lin("#cfeaf8", 0.3), noShadow: true, outline: 0.003 }, { rx: -sz * flap, rz: -0.25 });
+    for (let i = 0; i < 3; i++) aTube(L, R, [-0.16 + i * 0.1, -0.08, sz * 0.07], [-0.24 + i * 0.12, -0.34, sz * 0.18], 0.011, dark, { outline: 0.003 });
+  }
+}
+const ANIMALS = { ibon: animalIbon, kalabaw: animalKalabaw, kabayo: animalKabayo, baka: animalBaka,
+  manok: animalManok, isda: animalIsda, pato: animalPato, aso: animalAso, pusa: animalPusa,
+  kambing: animalKambing, baboy: animalBaboy, palaka: animalPalaka, paruparo: animalParuparo, tutubi: animalTutubi };
+// animalExtra("manok", x, z, s, {pose:"peck"}) -> ready def.extra fn; x may be (u,lt)=>x
+function animalExtra(kind, x, z, s = 1, opt = {}) {
+  return (lt, u, list) => ANIMALS[kind](list, typeof x === "function" ? x(u, lt) : x, z, s, { ...opt, t: lt });
+}
+
+// ---- animal sample places: detailed Pinoy sets, animals added via extra ----
+function aniFence(it, z, x0, x1, h = 1.05) { // bakod na kawayan
+  const f = new Geo();
+  for (let x = x0; x <= x1; x += 0.42) f.cyl([x, h / 2, z], 0.055, h, "y", 8);
+  f.box(x0 - 0.1, x1 + 0.1, h * 0.42, h * 0.42 + 0.07, z - 0.045, z + 0.045);
+  f.box(x0 - 0.1, x1 + 0.1, h * 0.82, h * 0.82 + 0.07, z - 0.045, z + 0.045);
+  addTo(it, f, { color: hx("#b39a5e"), outline: 0.008 });
+}
+function aniPond(it, x, z, rx, rz, dyn) { // pond with rim rocks, reeds, lily pads, ripple dyn
+  const R = M4.ident();
+  aEll(it, R, x, 0.015, z, rx, 0.045, rz, "#2e7ab8", { spec: 1.5, rough: 0.12, outline: 0.006 });
+  aEll(it, R, x - rx * 0.18, 0.045, z - rz * 0.15, rx * 0.72, 0.03, rz * 0.68, "#4aa8d8", { spec: 1.6, rough: 0.1, outline: 0.004 });
+  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283;
+    aEll(it, R, x + Math.cos(a) * rx * 1.02, 0.07, z + Math.sin(a) * rz * 1.05, 0.17, 0.1, 0.14, i % 2 ? "#9a948a" : "#8a8478", {}, { ry: a }); }
+  for (const [lx, lz] of [[-0.45, 0.3], [0.5, -0.35], [0.15, 0.55]]) { // dahon ng lotus + bulaklak
+    aEll(it, R, x + lx * rx, 0.075, z + lz * rz, 0.24, 0.025, 0.2, "#3e8a4a", { outline: 0.005 });
+  }
+  aEll(it, R, x - 0.45 * rx, 0.14, z + 0.3 * rz, 0.09, 0.08, 0.09, "#f2a8c8");
+  aEll(it, R, x - 0.45 * rx, 0.19, z + 0.3 * rz, 0.045, 0.045, 0.045, "#f2c94c", { em: lin("#f2c94c", 0.3) });
+  for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) { // tambo / reeds
+    const rxp = x + sx * rx * (0.92 + (i % 2) * 0.08), rzp = z + (i - 2) * rz * 0.32;
+    aTube(it, R, [rxp, 0, rzp], [rxp + sx * 0.08, 0.85 + (i % 3) * 0.16, rzp], 0.02, "#4a8a3e");
+    aEll(it, R, rxp + sx * 0.09, 0.95 + (i % 3) * 0.16, rzp, 0.045, 0.13, 0.045, "#8a6a3a");
+  }
+  if (dyn) dyn.push({ kind: "water", x, y: 0.09, z, s: rx * 0.55 });
+}
+function aniTrough(it, x, z, s = 1) { // labangan na may damo/tubig
+  const R = M4.trs([x, 0, z], 0, [s, s, s]);
+  aBox(it, R, 0, 0.24, 0, 1.5, 0.34, 0.55, "#7a5a36");
+  aBox(it, R, 0, 0.42, 0, 1.36, 0.08, 0.42, "#4a8a3e");
+  for (let i = 0; i < 7; i++) aEll(it, R, -0.55 + i * 0.18, 0.5, (i % 2 ? 0.1 : -0.1), 0.13, 0.09, 0.12, i % 2 ? "#57a84e" : "#3e7a34");
+  for (const sx of [-1, 1]) aBox(it, R, sx * 0.62, 0.08, 0, 0.12, 0.18, 0.5, "#5e4630");
+}
+function aniHay(it, x, z, s = 1) { // dayami roll + loose straw
+  const R = M4.trs([x, 0, z], 0, [s, s, s]);
+  aCyl(it, R, 0, 0.52, 0, 0.52, 0.8, "#e0bc62", {}, { rx: Math.PI / 2 });
+  aCyl(it, R, 0, 0.52, -0.41, 0.4, 0.03, "#c8a452", {}, { rx: Math.PI / 2 });
+  aCyl(it, R, 0, 0.52, -0.42, 0.24, 0.03, "#e8cc7a", {}, { rx: Math.PI / 2 });
+  aCyl(it, R, 0, 0.52, -0.43, 0.1, 0.03, "#b8923e", {}, { rx: Math.PI / 2 });
+  for (let i = 0; i < 8; i++) aEll(it, R, -0.7 + i * 0.18, 0.04, -0.55 + (i % 3) * 0.14, 0.14, 0.035, 0.07, "#e8cc7a", {}, { ry: i * 0.7 });
+}
+function aniBase(it, dyn, groundCol = "#63a04c", sd = 1501) {
+  addTo(it, new Geo().box(-24, 24, -0.07, -0.02, -8, 32, 5), { tex: grassTex(groundCol, "#43743a", sd), color: [1, 1, 1] });
+  const hills = new Geo(); hills.cone([-16, -0.1, 36], 13, 0.6, 6.5, 14); hills.cone([15, -0.1, 38], 15, 0.6, 7.5, 14); hills.cone([0, -0.1, 42], 17, 0.6, 5.5, 14);
+  addTo(it, hills, { color: hx("#4a7a58"), outline: 0.018 });
+  cloudPuffs(it, sd + 1, 6, 9.6, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.2, z: 22, s: 1.1 });
+}
+function aniEnv(it, dyn, cz = 4.2) {
+  const set = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  set.env.shadowCenter = [0, 0, cz]; set.env.shadowExtent = 13;
+  return set;
+}
+function buildAniBukid() { // palayan para sa kalabaw (reuse detail bukid, no baked animal)
+  const it = [], dyn = []; seed(1511);
+  bukidDetail(it, dyn);
+  const hills = new Geo(); hills.cone([-15, -0.1, 34], 12, 0.6, 6, 14); hills.cone([14, -0.1, 36], 14, 0.6, 7, 14); hills.cone([0, -0.1, 40], 16, 0.6, 5, 14);
+  addTo(it, hills, { color: hx("#4a7a58"), outline: 0.018 });
+  kuboHouse(it, 3.6, 11.2, 0.88);
+  punoDetail(it, -4.7, 9.8, 1.05, 1512);
+  palmTree(it, 5.4, 13.5, 1.05); palmTree(it, -6.2, 14.5, 1.15);
+  rockCluster(it, 2.3, 1.35, 0.72, 1513);
+  flowers(it, 1514, 22, -5, 5, 0.5, 2.0);
+  cloudPuffs(it, 1515, 6, 9.6, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.2, z: 22, s: 1.1 });
+  SETS.anibukid = aniEnv(it, dyn, 5);
+}
+function buildAniPastulan() { // pastulan: bakod, puno, dayami, labangan, karatula
+  const it = [], dyn = []; seed(1521);
+  aniBase(it, dyn, "#6aa84e", 1522);
+  aniFence(it, 7.6, -7.5, 7.5, 1.1);
+  punoDetail(it, 3.9, 6.4, 1.05, 1523);
+  punoDetail(it, -4.8, 8.6, 0.9, 1524);
+  palmTree(it, -5.6, 11, 1.0);
+  aniHay(it, -2.9, 5.6, 0.95);
+  aniTrough(it, 2.4, 5.9, 1);
+  rockCluster(it, -3.4, 2.2, 0.6, 1525);
+  grassTufts(it, 1526, 110, -6.5, 6.5, 0.4, 7.2, "#4a8a3e", 0.4);
+  flowers(it, 1527, 30, -6, 6, 0.6, 7);
+  const post = new Geo(); post.box(1.62, 1.76, 0, 1.72, 6.9, 7.04); addTo(it, post, { color: hx("#6a4a2e"), outline: 0.01 });
+  detailSign(it, 1.69, 1.95, 6.88, 1.9, 0.44, ["PASTULAN"], "#f4ecd8", "#2e6a34");
+  SETS.anipastulan = aniEnv(it, dyn);
+}
+function buildAniBakuran() { // bakuran: kubo, bakod, pond, puno, banderitas
+  const it = [], dyn = []; seed(1531);
+  aniBase(it, dyn, "#67a04c", 1532);
+  addTo(it, flatQuad(-0.6, 0.012, 4.4, 6.4, 6.2), { tex: dirtTex("#c8a878", 1533), color: [1, 1, 1] }); // lupang bakuran
+  kuboHouse(it, 3.1, 9.2, 0.95);
+  aniFence(it, 7.8, -7.5, 1.2, 1.0);
+  punoDetail(it, -4.4, 6.8, 1.0, 1534);
+  bananaPlant(it, 4.6, 7.6, 0.95);
+  bunting(it, -4.2, 4.2, 4.0, 7.4, 0.55, 16);
+  aniPond(it, -1.9, 5.1, 1.45, 0.95, dyn);
+  aniTrough(it, 2.7, 5.2, 0.85);
+  grassTufts(it, 1535, 80, -6.5, 6.5, 0.4, 7.4, "#4a8a3e", 0.4);
+  flowers(it, 1536, 34, -6, 6, 0.6, 7.2);
+  const post = new Geo(); post.box(-2.27, -2.13, 0, 1.6, 6.6, 6.74); addTo(it, post, { color: hx("#6a4a2e"), outline: 0.01 });
+  detailSign(it, -2.2, 1.82, 6.58, 1.7, 0.42, ["BAKURAN"], "#f4ecd8", "#7a4a1e");
+  SETS.anibakuran = aniEnv(it, dyn);
+}
+function buildAniIlog() { // ilog: tubig band, pampang, bato, tambo, tulay kawayan
+  const it = [], dyn = []; seed(1541);
+  aniBase(it, dyn, "#5c9a4a", 1542);
+  addTo(it, flatQuad(0, 0.012, 1.7, 26, 3.6), { tex: dirtTex("#c2a878", 1543), color: [1, 1, 1] }); // pampang harap
+  const water = new Geo(); water.quad([13, 0.05, 3.1], [-13, 0.05, 3.1], [-13, 0.05, 8.6], [13, 0.05, 8.6], [[0, 0], [10, 0], [10, 4], [0, 4]]);
+  addTo(it, water, { tex: plainTex("#3a8ac8", 5000, 0.08), color: [1, 1, 1], spec: 1.5, rough: 0.12, noShadow: true });
+  const deep = new Geo(); deep.quad([13, 0.065, 5.4], [-13, 0.065, 5.4], [-13, 0.065, 8.6], [13, 0.065, 8.6], [[0, 0], [10, 0], [10, 2], [0, 2]]);
+  addTo(it, deep, { tex: plainTex("#2e72b0", 5000, 0.08), color: [1, 1, 1], spec: 1.5, rough: 0.12, noShadow: true });
+  addTo(it, flatQuad(0, 0.012, 10.4, 26, 3.8), { tex: grassTex("#5c9a4a", "#3e7034", 1544), color: [1, 1, 1] }); // kabilang pampang
+  rockCluster(it, 3.3, 3.0, 0.8, 1545); rockCluster(it, -3.6, 3.2, 0.65, 1546); rockCluster(it, 2.6, 8.2, 0.7, 1547);
+  const R = M4.ident();
+  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { // tambo sa gilid ng tubig
+    const x = sx * (2.9 + (i % 3) * 0.35), z = 3.3 + Math.floor(i / 3) * 4.6 + (i % 2) * 0.3;
+    aTube(it, R, [x, 0, z], [x + sx * 0.1, 1.0 + (i % 3) * 0.18, z], 0.022, "#4a8a3e");
+    aEll(it, R, x + sx * 0.11, 1.12 + (i % 3) * 0.18, z, 0.05, 0.14, 0.05, "#8a6a3a");
+  }
+  // tulay na kawayan sa likod
+  const bridge = new Geo();
+  for (let i = 0; i < 9; i++) bridge.cyl([-4.6 + i * 0.16, 0.62, 9.3], 0.07, 5.4, "z", 9);
+  for (const sx of [-1, 1]) { bridge.cyl([-4.0 + sx * 0.62, 1.25, 9.3], 0.05, 5.4, "z", 8);
+    for (const z of [7.0, 9.3, 11.6]) bridge.cyl([-4.0 + sx * 0.62, 0.75, z], 0.055, 1.5, "y", 8); }
+  addTo(it, bridge, { color: hx("#b39a5e"), outline: 0.01 });
+  punoDetail(it, 4.6, 10.6, 1.05, 1548);
+  palmTree(it, -5.8, 11.5, 1.1); bananaPlant(it, 5.6, 8.8, 0.9);
+  grassTufts(it, 1549, 70, -6.5, 6.5, 0.3, 2.8, "#4a8a3e", 0.4);
+  flowers(it, 1550, 24, -6, 6, 0.5, 2.6);
+  const post = new Geo(); post.box(-1.42, -1.28, 0, 1.55, 2.5, 2.64); addTo(it, post, { color: hx("#6a4a2e"), outline: 0.01 });
+  detailSign(it, -1.35, 1.76, 2.48, 1.35, 0.42, ["ILOG"], "#e8f4f8", "#1e5a8a");
+  dyn.push({ kind: "water", x: -0.4, y: 0.1, z: 4.6, s: 1.1 }, { kind: "water", x: 2.2, y: 0.1, z: 6.2, s: 1.3 }, { kind: "water", x: -2.6, y: 0.1, z: 6.8, s: 1.2 });
+  SETS.aniilog = aniEnv(it, dyn, 5);
+}
+function buildAniPuno() { // puno with a low branch for perched ibon + langit
+  const it = [], dyn = []; seed(1561);
+  aniBase(it, dyn, "#63a04c", 1562);
+  kuboHouse(it, -3.8, 10.4, 0.85);
+  punoDetail(it, 2.6, 7.2, 1.25, 1563);
+  punoDetail(it, -4.6, 8.8, 0.85, 1564);
+  // mababang sanga sa harap (perch): from screen-left trunk toward centre
+  const R = M4.ident();
+  aTube(it, R, [3.1, 1.15, 5.6], [1.7, 2.05, 4.6], 0.13, "#5e4630", {}, true);
+  aTube(it, R, [1.7, 2.05, 4.6], [-0.9, 2.32, 4.15], 0.085, "#6a4e34", {}, true);
+  aTube(it, R, [-0.9, 2.32, 4.15], [-2.2, 2.62, 4.3], 0.05, "#6a4e34", {}, true);
+  for (const [lx, ly, lz, ls] of [[-2.3, 2.85, 4.3, 0.55], [-1.5, 2.7, 4.1, 0.45], [2.2, 2.45, 4.9, 0.5], [-0.4, 2.62, 4.35, 0.4]]) {
+    aEll(it, R, lx, ly, lz, ls, ls * 0.62, ls * 0.75, "#3c7f42");
+    aEll(it, R, lx - 0.12, ly + 0.22, lz - 0.1, ls * 0.7, ls * 0.45, ls * 0.55, "#57a84e");
+    aEll(it, R, lx + 0.2, ly - 0.05, lz - 0.15, 0.09, 0.09, 0.09, "#e8b83a", { spec: 0.5 }); // mangga
+  }
+  aniFence(it, 8.2, -7.5, 7.5, 0.95);
+  bunting(it, -4.4, 4.4, 4.3, 8.0, 0.55, 16);
+  grassTufts(it, 1565, 90, -6.5, 6.5, 0.4, 7.6, "#4a8a3e", 0.4);
+  flowers(it, 1566, 40, -6, 6, 0.6, 7.4);
+  rockCluster(it, -3.2, 2.4, 0.55, 1567);
+  SETS.anipuno = aniEnv(it, dyn);
+}
+function buildAniBahay() { // harap ng bahay para sa aso/pusa
+  const it = [], dyn = []; seed(1571);
+  aniBase(it, dyn, "#67a04c", 1572);
+  concreteHouse(it, 0.4, 9.6, 1.05, { sign: "BAHAY NI LOLA" });
+  kuboHouse(it, -4.2, 10.2, 0.8);
+  addTo(it, flatQuad(0.2, 0.012, 4.6, 2.0, 7.5), { tex: dirtTex("#c8a878", 1573), color: [1, 1, 1] }); // daanan
+  punoDetail(it, 4.3, 6.6, 1.0, 1574);
+  bananaPlant(it, -4.4, 7.2, 0.9);
+  aniFence(it, 7.4, -7.5, -2.6, 0.85); aniFence(it, 7.4, 3.2, 7.5, 0.85);
+  bunting(it, -4.2, 4.2, 4.15, 7.2, 0.55, 16);
+  grassTufts(it, 1575, 80, -6.5, 6.5, 0.4, 7.2, "#4a8a3e", 0.4);
+  flowers(it, 1576, 44, -6, 6, 0.6, 7.0);
+  rockCluster(it, 3.1, 2.3, 0.55, 1577);
+  SETS.anibahay = aniEnv(it, dyn);
+}
+function buildAniKulungan() { // kulungan: bamboo pen, labangan, dayami, karatula
+  const it = [], dyn = []; seed(1581);
+  aniBase(it, dyn, "#7aa452", 1582);
+  addTo(it, flatQuad(0, 0.012, 4.9, 8.6, 6.4), { tex: dirtTex("#b89a6a", 1583), color: [1, 1, 1] }); // lupang kulungan
+  aniFence(it, 7.7, -4.6, 4.6, 1.25);
+  const side = new Geo();
+  for (const sx of [-1, 1]) { for (let z = 2.6; z <= 7.7; z += 0.42) side.cyl([sx * 4.6, 0.62, z], 0.055, 1.25, "y", 8);
+    side.box(sx * 4.6 - 0.045, sx * 4.6 + 0.045, 0.52, 0.59, 2.5, 7.8); side.box(sx * 4.6 - 0.045, sx * 4.6 + 0.045, 1.02, 1.09, 2.5, 7.8); }
+  addTo(it, side, { color: hx("#b39a5e"), outline: 0.008 });
+  // bubong na pawid sa sulok (silungan)
+  const R = M4.ident();
+  for (const [px, pz] of [[-4.2, 6.2], [-2.2, 6.2], [-4.2, 7.5], [-2.2, 7.5]]) aCyl(it, R, px, 1.05, pz, 0.07, 2.1, "#6a4a2e");
+  const roof = new Geo(); roof.hexa([[-4.7, 2.05, 7.9], [-1.7, 2.05, 7.9], [-1.7, 2.05, 5.9], [-4.7, 2.05, 5.9], [-3.2, 2.75, 7.9], [-3.2, 2.75, 7.9], [-3.2, 2.75, 5.9], [-3.2, 2.75, 5.9]]);
+  addTo(it, roof, { tex: thatchTex(), color: [1, 1, 1], outline: 0.016 });
+  aniTrough(it, 2.5, 6.3, 1.05);
+  aniHay(it, -3.1, 5.4, 0.85);
+  punoDetail(it, 4.9, 9.4, 0.95, 1584);
+  kuboHouse(it, -4.6, 11.4, 0.85);
+  grassTufts(it, 1585, 60, -6.5, 6.5, 0.4, 2.4, "#4a8a3e", 0.4);
+  flowers(it, 1586, 20, -6, 6, 0.5, 2.2);
+  const post = new Geo(); post.box(2.23, 2.37, 0, 1.7, 7.5, 7.64); addTo(it, post, { color: hx("#6a4a2e"), outline: 0.01 });
+  detailSign(it, 2.3, 1.94, 7.48, 2.0, 0.46, ["KULUNGAN"], "#f4ecd8", "#7a3226");
+  SETS.anikulungan = aniEnv(it, dyn);
+}
+function buildAniGarden() { // hardin: pond, bulaklak, bato, puno para sa palaka/paruparo
+  const it = [], dyn = []; seed(1591);
+  aniBase(it, dyn, "#5c9a4a", 1592);
+  aniPond(it, -1.7, 4.9, 1.55, 1.0, dyn);
+  punoDetail(it, 3.8, 7.0, 1.1, 1593);
+  bananaPlant(it, -4.5, 7.4, 0.95); bananaPlant(it, 4.8, 8.6, 0.85);
+  kuboHouse(it, 3.4, 11.0, 0.85);
+  aniFence(it, 8.4, -7.5, 7.5, 0.9);
+  rockCluster(it, 2.2, 2.6, 0.65, 1594); rockCluster(it, -3.6, 3.0, 0.5, 1595);
+  grassTufts(it, 1596, 120, -6.5, 6.5, 0.4, 8, "#4a8a3e", 0.4);
+  flowers(it, 1597, 70, -6, 6, 0.6, 8);
+  const R = M4.ident();
+  for (let i = 0; i < 9; i++) { // malalaking dahon / gabi leaves foreground sides
+    const sx = i % 2 ? 1 : -1, lx = sx * (2.6 + (i % 3) * 0.5), lz = 2.2 + Math.floor(i / 3) * 1.1;
+    aTube(it, R, [lx, 0, lz], [lx - sx * 0.15, 0.75, lz], 0.03, "#3e7a34");
+    aEll(it, R, lx - sx * 0.2, 0.92, lz, 0.42, 0.1, 0.34, i % 2 ? "#4a9a44" : "#3c8a3e", {}, { rz: sx * 0.35 });
+  }
+  SETS.anigarden = aniEnv(it, dyn);
+}
+
+// ===== Daniel 2026-12-20: semi-realistic graphics upgrade ("mejo realistic,
+// i-upgrade mo lahat") =====
+// Opt-in only: episode style { realistic: true } (frame.js STYLE.realistic ->
+// realisticEnv + contact shadows under cast + engine uReal rim/wrap/AO/soft
+// shadow/sky glow/final S-curve) and/or the real* sets below. Characters keep
+// their approved generated style; environments/vehicles/animals/props/light
+// push semi-realistic. Old episodes without the flag render unchanged.
+// Sets: realbukid, realkalye, realsari, realcafe, realdagat, realpastulan,
+// realpalengke. Sample episode: episodes/epreal.
+function realisticEnv(env, setName) {
+  const e = Object.assign({}, env);
+  const interior = /cafe|kubo|office|home|diner|law|sso|vault|cabin|albularyo/.test(setName || "");
+  if (interior) {
+    e.sunCol = lin("#ffd9a8", 1.3); e.sunSky = lin("#ffe9c4", 0.4);
+    e.hemiSky = lin("#c8b490", 0.5); e.hemiGround = lin("#6a5138", 0.45);
+    e.fogD = Math.min(e.fogD || 0.004, 0.002);
+  } else {
+    e.sunDir = V.norm([0.55, 0.68, 0.38]);            // warm late-morning sun, long soft shadows
+    e.sunCol = lin("#ffd9a8", 1.38); e.sunSky = lin("#ffe9c4", 0.52);
+    e.hemiSky = lin("#bcd4f2", 0.55); e.hemiGround = lin("#7a7a5e", 0.45);
+    e.fog = lin("#d8e4ee", 1); e.fogD = 0.0055; e.fogH = 26; // atmospheric haze on distant layers
+    e.skyTop = lin("#3f74b8"); e.skyMid = lin("#7fb0dd"); e.skyHor = lin("#f2e8ce");
+  }
+  return e;
+}
+// ---- procedural semi-realistic textures (muted, detailed, 1024px) ----
+function realGrassTex() { if (TX.realGrass) return TX.realGrass; return (TX.realGrass = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#4d7a3c"; g.fillRect(0, 0, 1024, 1024); seed(2001);
+  for (let i = 0; i < 340; i++) { g.fillStyle = `rgba(${52 + rnd() * 40},${96 + rnd() * 52},${40 + rnd() * 34},0.28)`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 34 + rnd() * 120, 18 + rnd() * 54, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(122,102,58,${0.1 + rnd() * 0.16})`; // dry soil patches
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 16 + rnd() * 60, 9 + rnd() * 30, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 16000; i++) { const x = rnd() * 1024, y = rnd() * 1024, h = 7 + rnd() * 19;
+    g.strokeStyle = rnd() < 0.55 ? "rgba(38,84,34,0.75)" : rnd() < 0.5 ? "rgba(104,160,74,0.8)" : "rgba(168,190,96,0.65)";
+    g.lineWidth = 1.6 + rnd() * 1.4; g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x + (rnd() - 0.5) * 6, y - h * 0.6, x + (rnd() - 0.5) * 12, y - h); g.stroke(); }
+  speckle(g, 1024, 1024, 5000, 0.1);
+})); }
+function realDirtTex() { if (TX.realDirt) return TX.realDirt; return (TX.realDirt = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#8a6c48"; g.fillRect(0, 0, 1024, 1024); seed(2002);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${96 + rnd() * 66},${70 + rnd() * 44},${40 + rnd() * 28},0.26)`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 26 + rnd() * 96, 14 + rnd() * 46, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 3400; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(214,192,158,0.6)" : "rgba(84,62,38,0.6)";
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 1.6 + rnd() * 6.5, 1.2 + rnd() * 3.6, rnd() * 3, 0, 7); g.fill(); }
+  g.strokeStyle = "rgba(70,50,30,0.35)"; for (let i = 0; i < 46; i++) { g.lineWidth = 1 + rnd() * 2; // cracks / ruts
+    let x = rnd() * 1024, y = rnd() * 1024; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 90; y += (rnd() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
+  speckle(g, 1024, 1024, 8000, 0.13);
+})); }
+function realAsphaltTex() { if (TX.realAsphalt) return TX.realAsphalt; return (TX.realAsphalt = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#43464c"; g.fillRect(0, 0, 1024, 1024); seed(2003);
+  for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(${52 + rnd() * 34},${54 + rnd() * 32},${60 + rnd() * 34},0.3)`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 30 + rnd() * 110, 16 + rnd() * 50, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 12000; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(196,200,208,0.5)" : "rgba(24,25,30,0.55)";
+    g.fillRect(rnd() * 1024, rnd() * 1024, 1.6 + rnd() * 2.6, 1.4 + rnd() * 2.2); } // aggregate stones
+  g.strokeStyle = "rgba(20,21,26,0.55)"; for (let i = 0; i < 30; i++) { g.lineWidth = 1.4 + rnd() * 2.2; // cracks
+    let x = rnd() * 1024, y = rnd() * 1024; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 130; y += (rnd() - 0.5) * 70; g.lineTo(x, y); } g.stroke(); }
+  for (let i = 0; i < 12; i++) { g.fillStyle = "rgba(30,31,36,0.4)"; g.fillRect(rnd() * 900, rnd() * 900, 70 + rnd() * 130, 44 + rnd() * 80); } // patches
+})); }
+function realConcreteTex() { if (TX.realConcrete) return TX.realConcrete; return (TX.realConcrete = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#e6ddcb"; g.fillRect(0, 0, 1024, 1024); seed(2004);
+  for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(${150 + rnd() * 56},${138 + rnd() * 44},${112 + rnd() * 34},${0.1 + rnd() * 0.16})`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 30 + rnd() * 110, 18 + rnd() * 64, rnd() * 3, 0, 7); g.fill(); }
+  g.strokeStyle = "rgba(96,86,70,0.42)"; g.lineWidth = 3;
+  for (let y = 0; y <= 1024; y += 86) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+  for (let r = 0; r < 12; r++) for (let x = (r % 2) * 86; x <= 1024; x += 172) { g.beginPath(); g.moveTo(x, r * 86); g.lineTo(x, r * 86 + 86); g.stroke(); }
+  for (let i = 0; i < 40; i++) { const x = rnd() * 1024; g.fillStyle = `rgba(92,84,66,${0.1 + rnd() * 0.14})`;
+    g.fillRect(x, rnd() * 500, 3 + rnd() * 8, 140 + rnd() * 360); } // rain streaks
+  const gr = g.createLinearGradient(0, 820, 0, 1024); gr.addColorStop(0, "rgba(80,72,54,0)"); gr.addColorStop(1, "rgba(80,72,54,0.4)");
+  g.fillStyle = gr; g.fillRect(0, 820, 1024, 204); // ground grime
+  speckle(g, 1024, 1024, 9000, 0.1);
+})); }
+function realWoodTex() { if (TX.realWood) return TX.realWood; return (TX.realWood = ctex(1024, 1024, (g) => {
+  seed(2005); const planks = 7, h = 1024 / planks;
+  for (let i = 0; i < planks; i++) { const v = rnd() * 22;
+    g.fillStyle = `rgb(${128 + v},${88 + v * 0.7},${50 + v * 0.4})`; g.fillRect(0, i * h, 1024, h);
+    for (let k = 0; k < 42; k++) { g.strokeStyle = rnd() < 0.5 ? "rgba(66,40,18,0.4)" : "rgba(232,196,140,0.34)";
+      g.lineWidth = 1 + rnd() * 2.2; const y = i * h + rnd() * h; g.beginPath(); g.moveTo(0, y);
+      g.bezierCurveTo(300, y + (rnd() - 0.5) * 9, 700, y + (rnd() - 0.5) * 9, 1024, y + (rnd() - 0.5) * 7); g.stroke(); }
+    for (let k = 0; k < 3; k++) { const x = rnd() * 1024, y = i * h + h * (0.25 + rnd() * 0.5); // knots
+      for (let r = 9; r > 1; r -= 2.4) { g.strokeStyle = "rgba(60,36,16,0.5)"; g.lineWidth = 1.6;
+        g.beginPath(); g.ellipse(x, y, r * 1.7, r, 0, 0, 7); g.stroke(); } }
+    g.fillStyle = "rgba(40,24,10,0.65)"; g.fillRect(0, i * h, 1024, 4);
+    g.fillStyle = "rgba(255,232,190,0.28)"; g.fillRect(0, i * h + 4, 1024, 3);
+    for (const nx of [36, 988]) { g.fillStyle = "#3a3e46"; g.beginPath(); g.arc(nx, i * h + h / 2, 6, 0, 7); g.fill(); } // nails
+  }
+  speckle(g, 1024, 1024, 5000, 0.09);
+})); }
+function realYeroTex() { if (TX.realYero) return TX.realYero; return (TX.realYero = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#c9c2b4"; g.fillRect(0, 0, 1024, 1024); seed(2006);
+  for (let x = 0; x < 1024; x += 56) { const gr = g.createLinearGradient(x, 0, x + 56, 0);
+    gr.addColorStop(0, "rgba(62,58,52,0.62)"); gr.addColorStop(0.38, "rgba(255,252,242,0.55)");
+    gr.addColorStop(0.62, "rgba(210,204,190,0.25)"); gr.addColorStop(1, "rgba(62,58,52,0.62)");
+    g.fillStyle = gr; g.fillRect(x, 0, 56, 1024); }
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${138 + rnd() * 44},${76 + rnd() * 30},${38 + rnd() * 20},${0.1 + rnd() * 0.22})`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 8 + rnd() * 54, 5 + rnd() * 30, rnd() * 0.6, 0, 7); g.fill(); } // kalawang
+  for (let i = 0; i < 44; i++) { const x = rnd() * 1024; g.fillStyle = `rgba(150,88,46,${0.12 + rnd() * 0.18})`;
+    g.fillRect(x, rnd() * 600, 3 + rnd() * 6, 120 + rnd() * 300); } // rust streaks
+  for (let y = 0; y < 1024; y += 256) { g.fillStyle = "rgba(62,58,52,0.45)"; g.fillRect(0, y, 1024, 5);
+    for (let x = 28; x < 1024; x += 112) { g.fillStyle = "#565a63"; g.beginPath(); g.arc(x, y + 22, 7, 0, 7); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.65)"; g.beginPath(); g.arc(x - 2, y + 19, 2.6, 0, 7); g.fill(); } } // screws
+  speckle(g, 1024, 1024, 6000, 0.09);
+})); }
+function realThatchTex() { if (TX.realThatch) return TX.realThatch; return (TX.realThatch = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#9a7a46"; g.fillRect(0, 0, 1024, 1024); seed(2007);
+  for (let i = 0; i < 9000; i++) { g.strokeStyle = rnd() < 0.5 ? "rgba(82,58,26,0.55)" : rnd() < 0.5 ? "rgba(226,196,132,0.55)" : "rgba(160,128,72,0.6)";
+    g.lineWidth = 1.8 + rnd() * 1.6; const x = rnd() * 1024, y = rnd() * 1024;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 14, y + 26 + rnd() * 44); g.stroke(); }
+  for (let y = 0; y < 1024; y += 128) { g.fillStyle = "rgba(62,42,16,0.42)"; g.fillRect(0, y, 1024, 9);
+    g.fillStyle = "rgba(240,214,150,0.3)"; g.fillRect(0, y + 9, 1024, 5); } // layered rows
+})); }
+function realBambooTex() { if (TX.realBamboo) return TX.realBamboo; return (TX.realBamboo = ctex(1024, 1024, (g) => {
+  seed(2008);
+  for (let x = 0; x < 1024; x += 92) { const v = rnd() * 18;
+    const gr = g.createLinearGradient(x, 0, x + 92, 0);
+    gr.addColorStop(0, `rgb(${140 + v},${108 + v},${58})`); gr.addColorStop(0.45, `rgb(${206 + v},${172 + v},${104})`);
+    gr.addColorStop(1, `rgb(${128 + v},${98 + v},${52})`); g.fillStyle = gr; g.fillRect(x, 0, 92, 1024);
+    g.fillStyle = "rgba(84,60,28,0.7)"; g.fillRect(x, 0, 5, 1024);
+    for (let y = 60 + rnd() * 60; y < 1024; y += 210) { g.fillStyle = "rgba(96,70,34,0.55)"; g.fillRect(x, y, 92, 10);
+      g.fillStyle = "rgba(244,222,168,0.5)"; g.fillRect(x, y + 10, 92, 5); } } // nodes
+  speckle(g, 1024, 1024, 6000, 0.09);
+})); }
+function realStoneTex() { if (TX.realStone) return TX.realStone; return (TX.realStone = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#7d7f84"; g.fillRect(0, 0, 1024, 1024); seed(2009);
+  for (let i = 0; i < 240; i++) { const v = 96 + rnd() * 62;
+    g.fillStyle = `rgba(${v},${v * 0.98},${v * 1.04},0.34)`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 22 + rnd() * 84, 14 + rnd() * 48, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(74,110,58,${0.12 + rnd() * 0.2})`; // moss
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 12 + rnd() * 44, 8 + rnd() * 26, rnd() * 3, 0, 7); g.fill(); }
+  g.strokeStyle = "rgba(48,50,56,0.5)"; for (let i = 0; i < 36; i++) { g.lineWidth = 1.2 + rnd() * 2;
+    let x = rnd() * 1024, y = rnd() * 1024; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 110; y += (rnd() - 0.5) * 80; g.lineTo(x, y); } g.stroke(); }
+  speckle(g, 1024, 1024, 11000, 0.13);
+})); }
+function realWaterTex() { if (TX.realWater) return TX.realWater; return (TX.realWater = ctex(1024, 1024, (g) => {
+  const gr = g.createLinearGradient(0, 0, 0, 1024);
+  gr.addColorStop(0, "#2e7cae"); gr.addColorStop(0.55, "#3590c0"); gr.addColorStop(1, "#48a8cc");
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024); seed(2010);
+  for (let i = 0; i < 520; i++) { const y = rnd() * 1024, x = rnd() * 1024, len = 26 + rnd() * 120;
+    g.strokeStyle = rnd() < 0.62 ? `rgba(226,246,255,${0.14 + rnd() * 0.3})` : `rgba(18,72,108,${0.16 + rnd() * 0.24})`;
+    g.lineWidth = 1.6 + rnd() * 3.2; g.beginPath(); g.moveTo(x, y);
+    g.quadraticCurveTo(x + len / 2, y - 4 - rnd() * 6, x + len, y); g.stroke(); } // ripple streaks
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,252,238,${0.35 + rnd() * 0.5})`; // sun sparkle
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 2 + rnd() * 7, 1 + rnd() * 2.2, 0, 0, 7); g.fill(); }
+})); }
+function realSandTex() { if (TX.realSand) return TX.realSand; return (TX.realSand = ctex(1024, 1024, (g) => {
+  g.fillStyle = "#e2cf9f"; g.fillRect(0, 0, 1024, 1024); seed(2011);
+  for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(${196 + rnd() * 36},${168 + rnd() * 30},${112 + rnd() * 26},0.26)`;
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 30 + rnd() * 100, 14 + rnd() * 42, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 14000; i++) { g.fillStyle = rnd() < 0.55 ? "rgba(250,240,210,0.6)" : "rgba(168,140,92,0.55)";
+    g.fillRect(rnd() * 1024, rnd() * 1024, 1.8, 1.5); }
+  for (let i = 0; i < 60; i++) { g.fillStyle = rnd() < 0.5 ? "#f6ead2" : "#e8b8a8"; // shells
+    g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 4 + rnd() * 7, 3 + rnd() * 5, rnd() * 3, 0, 7); g.fill(); }
+})); }
+function realLeafTex() { if (TX.realLeaf) return TX.realLeaf; return (TX.realLeaf = ctex(512, 512, (g) => {
+  g.fillStyle = "#2e5c34"; g.fillRect(0, 0, 512, 512); seed(2012);
+  for (let i = 0; i < 900; i++) { const x = rnd() * 512, y = rnd() * 512, a = rnd() * 6.28, L = 15 + rnd() * 24;
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = rnd() < 0.45 ? "rgba(44,104,52,0.9)" : rnd() < 0.55 ? "rgba(84,156,74,0.9)" : "rgba(140,196,96,0.85)";
+    g.beginPath(); g.ellipse(0, 0, L / 2, L / 5.2, 0, 0, 7); g.fill();
+    g.strokeStyle = "rgba(220,244,190,0.5)"; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke(); g.restore(); } // leaf + vein
+})); }
+// ---- contact shadows (AO feel): layered soft ellipses, no alpha needed ----
+let _csMesh = null;
+function contactShadowItem(x, z, rx, rz, y = 0) {
+  if (!_csMesh) { const g = new Geo(); g.ellip([0, 0, 0], [1, 0.02, 1], 22); _csMesh = mesh(g); }
+  return { mesh: _csMesh, model: M4.trs([x + 0.07, y + 0.025, z + 0.05], 0, [rx, 1, rz]),
+           mat: { color: hx("#2c3424"), outline: 0, noShadow: true, shadowK: 0 } };
+}
+function contactShadow(it, x, z, rx, rz, y = 0) {
+  const layers = [[1.22, "#3d4436"], [1.0, "#30382a"], [0.76, "#232a20"]];
+  layers.forEach(([k, col], i) => {
+    const g = new Geo(); g.ellip([x + 0.08, y + 0.014 + i * 0.008, z + 0.06], [rx * k, 0.016, rz * k], 22);
+    addTo(it, g, { color: hx(col), outline: 0, noShadow: true, shadowK: 0 });
+  });
+}
+function realFurShine(list, x, y, z, rx, rz = 0.3) { // sun sheen strip on animal back
+  const g = new Geo(); g.ellip([x, y, z], [rx, 0.07, rz], 14);
+  list.push({ mesh: mesh(g), model: ID, mat: { color: hx("#f4ecd8"), em: lin("#fff2d8", 0.16), outline: 0, noShadow: true } });
+}
+function hazeHills(it, sd = 2101) { // distant layers, paler with distance (atmospheric depth)
+  const far = new Geo(), mid = new Geo();
+  far.cone([-17, -0.1, 44], 15, 0.5, 7.5, 16); far.cone([16, -0.1, 46], 16, 0.5, 8.5, 16); far.cone([0, -0.1, 50], 19, 0.5, 6.5, 16);
+  mid.cone([-14, -0.1, 35], 12, 0.5, 5.6, 15); mid.cone([14.5, -0.1, 37], 13, 0.5, 6.4, 15);
+  addTo(it, far, { color: hx("#8fb2c4"), outline: 0, noShadow: true });
+  addTo(it, mid, { color: hx("#5d8a72"), outline: 0.012, noShadow: true });
+}
+function realTree(it, x, z, s = 1, sd = 2111) { // punoDetail + leaf-textured canopy shell + contact shadow
+  punoDetail(it, x, z, s, sd);
+  const shell = new Geo(); seed(sd + 7);
+  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, rr = (0.7 + rnd() * 0.75) * s;
+    shell.ellip([x + Math.cos(a) * rr, (3.15 + rnd() * 1.05) * s, z + Math.sin(a) * rr * 0.55 - 0.34 * s],
+      [(0.5 + rnd() * 0.3) * s, (0.36 + rnd() * 0.2) * s, (0.4 + rnd() * 0.22) * s], 12); }
+  addTo(it, shell, { tex: realLeafTex(), color: [1.06, 1.08, 1.0], outline: 0.008 });
+  contactShadow(it, x + 0.25 * s, z + 0.15 * s, 1.5 * s, 0.95 * s);
+}
+function glassShine(it, cx, cy, z, w, h) { // diagonal reflection streaks on glass
+  const g = new Geo();
+  for (const [ox, ww] of [[-0.22, 0.13], [0.1, 0.07]])
+    g.quad([cx + (ox + ww) * w, cy - h / 2, z], [cx + ox * w, cy - h / 2, z],
+           [cx + (ox + 0.34) * w, cy + h / 2, z], [cx + (ox + 0.34 + ww) * w, cy + h / 2, z],
+           [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, g, { color: hx("#eaf6ff"), em: lin("#eaf6ff", 0.5), spec: 1.6, rough: 0.08, outline: 0, noShadow: true });
+}
+function tireTread(it, cx, cz, s, dx, r, dz = -0.58) { // tread blocks around a vehicle wheel
+  const g = new Geo();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283;
+    const x = cx + (dx + Math.cos(a) * (r + 0.012)) * s, y = (r + Math.sin(a) * (r + 0.012)) * s;
+    g.box(x - 0.05 * s, x + 0.05 * s, y - 0.035 * s, y + 0.035 * s, cz + (dz - 0.13) * s, cz + (dz + 0.02) * s); }
+  addTo(it, g, { color: hx("#26262e"), outline: 0.004 });
+}
+function realJeepDetail(it, cx, cz, s) { // chrome, glow, tread, dust, contact shadow over vehicleJeep
+  contactShadow(it, cx + 0.1 * s, cz, 2.85 * s, 0.85 * s);
+  vBox(it, cx, cz, s, -2.62, 2.6, 0.4, 0.5, -0.6, -0.56, "#d8dde4", { spec: 1.7, rough: 0.12 }); // chrome side trim
+  vBox(it, cx, cz, s, -1.15, 2.65, 1.98, 2.04, -0.6, 0.6, "#eef0f2", { spec: 1.2, rough: 0.25 }); // roof sheen
+  glassShine(it, cx - 1.11 * s, 1.48 * s, cz - 0.545 * s, 0.34 * s, 0.6 * s);                       // windshield reflection
+  for (const dz of [-0.38, 0.38]) vEll(it, cx, cz, s, -2.68, 0.92, dz, 0.1, 0.17, 0.17, "#fff6d8", { em: lin("#ffe9a8", 1.5), outline: 0 }); // headlight glow
+  tireTread(it, cx, cz, s, -1.85, 0.42); tireTread(it, cx, cz, s, 1.75, 0.42);
+  vBox(it, cx, cz, s, -2.5, 2.55, 0.42, 0.56, -0.585, -0.565, "#8a6a4a", { outline: 0 });           // road dust low on body
+}
+function realTrikeDetail(it, cx, cz, s) {
+  contactShadow(it, cx, cz - 0.2 * s, 1.65 * s, 0.95 * s);
+  vBox(it, cx, cz, s, -0.85, 0.95, 0.32, 0.44, -0.97, -0.94, "#d8dde4", { spec: 1.6, rough: 0.14 }); // chrome trim
+  glassShine(it, cx - 0.89 * s, 1.24 * s, cz - 0.94 * s, 0.3 * s, 0.52 * s);
+  vEll(it, cx, cz, s, -1.16, 0.92, 0.18, 0.08, 0.14, 0.14, "#fff6d8", { em: lin("#ffe9a8", 1.4), outline: 0 });
+  tireTread(it, cx, cz, s, 0.55, 0.3, -0.92);
+}
+function realBangkaDetail(it, cx, cz, s) { // water reflection shadow + hull sheen + wet band
+  contactShadow(it, cx, cz + 0.1 * s, 2.7 * s, 1.5 * s, 0.015);
+  vBox(it, cx, cz, s, -2.05, 2.3, 0.44, 0.56, -0.52, -0.46, "#1e5a84", { spec: 1.5, rough: 0.1 });  // wet waterline band
+  vBox(it, cx, cz, s, -2.0, 2.28, 0.8, 0.88, -0.52, -0.47, "#bfe4f8", { spec: 1.7, rough: 0.08, outline: 0 }); // hull sheen
+}
+// ---- realistic sets ----
+function buildRealBukid() { // palayan + kubo + kalabaw place, water shine, haze hills
+  const it = [], dyn = []; seed(2201);
+  bukidDetail(it, dyn);
+  const shine = new Geo(); // sun glints on paddy water
+  for (const [x, z, w] of [[3.2, 6.4, 3.4], [-3.6, 9.8, 4.2], [2.6, 12.5, 3.0], [-2.8, 5.2, 2.6]])
+    shine.quad([x + w / 2, 0.035, z], [x - w / 2, 0.035, z], [x - w / 2, 0.035, z + 0.5], [x + w / 2, 0.035, z + 0.5], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, shine, { color: hx("#eaf6ff"), em: lin("#dff2ff", 0.55), spec: 1.8, rough: 0.06, outline: 0, noShadow: true });
+  hazeHills(it, 2202);
+  kuboHouse(it, 3.6, 11.2, 0.9);
+  realTree(it, -4.7, 9.8, 1.05, 2203);
+  palmTree(it, 5.4, 13.5, 1.05); palmTree(it, -6.2, 14.5, 1.15);
+  rockCluster(it, 2.3, 1.35, 0.72, 2204);
+  contactShadow(it, 3.6, 11.0, 1.9, 1.2);
+  flowers(it, 2205, 22, -5, 5, 0.5, 2.0);
+  cloudPuffs(it, 2206, 6, 9.6, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.2, z: 22, s: 1.1 });
+  SETS.realbukid = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realbukid.env.shadowCenter = [0, 0, 5]; SETS.realbukid.env.shadowExtent = 14;
+}
+function buildRealKalye() { // barangay street: asphalt, buildings, jeepney, poste/wires
+  const it = [], dyn = []; seed(2211);
+  addTo(it, flatQuad(0, -0.03, 9, 46, 26), { tex: realGrassTex(), color: [1, 1, 1] });
+  addTo(it, new Geo().box(-23, 23, -0.02, 0.0, -3.5, 5.6, 4.2), { tex: realAsphaltTex(), color: [1, 1, 1], spec: 0.35, rough: 0.5 });
+  const line = new Geo(); for (let i = -8; i < 9; i++) line.box(i * 1.6 - 0.42, i * 1.6 + 0.42, 0.012, 0.03, 3.05, 3.23);
+  addTo(it, line, { color: hx("#e8e2cc"), noShadow: true });
+  addTo(it, new Geo().box(-23, 23, 0, 0.13, 5.6, 6.85, 2.4), { tex: realConcreteTex(), color: [0.92, 0.92, 0.9] }); // bangketa
+  addTo(it, new Geo().box(-23, 23, 0, 0.13, 0.05, 0.6, 2.4), { tex: realConcreteTex(), color: [0.88, 0.88, 0.86] });
+  const puddle = new Geo(); puddle.ellip([2.7, 0.018, 1.55], [1.15, 0.014, 0.42], 20); puddle.ellip([-3.4, 0.018, 4.9], [0.85, 0.014, 0.34], 18);
+  addTo(it, puddle, { tex: realWaterTex(), color: [1.15, 1.15, 1.15], spec: 1.9, rough: 0.05, outline: 0, noShadow: true }); // sky reflection
+  buildingRow(it, 6.9, 1);
+  vehicleJeep(it, 0, 3.55, 0.84); realJeepDetail(it, 0, 3.55, 0.84);
+  realTree(it, -5.1, 6.3, 0.92, 2212); palmTree(it, 5.3, 6.5, 0.9);
+  bunting(it, -4.6, 4.6, 5.0, 5.7, 0.5, 16);
+  dCyl(it, 5.9, 0, 6.1, 1, 0, 2.7, 0, 0.09, 5.4, "y", "#6a5a48");
+  dBox(it, 5.9, 0, 6.1, 1, -0.8, 0.8, 4.9, 5.02, -0.05, 0.05, "#6a5a48");
+  for (const wy of [4.96, 4.72]) for (let i = 0; i < 8; i++) {
+    const x0 = 5.9 - i * 1.6, x1 = 5.9 - (i + 1) * 1.6;
+    dTube(it, 0, 0, 0, 1, [x0, wy - Math.sin(i / 8 * 3.14) * 0.17, 6.1], [x1, wy - Math.sin((i + 1) / 8 * 3.14) * 0.17, 6.1], 0.018, "#2e2a28");
+  }
+  grassTufts(it, 2213, 44, -6.5, 6.5, 6.0, 7.2, "#4a7a3e", 0.4);
+  cloudPuffs(it, 2214, 6, 9.8, 22);
+  dyn.push({ kind: "clouds", x: 0, y: 10.4, z: 21, s: 1.05 });
+  SETS.realkalye = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realkalye.env.shadowCenter = [0, 0, 4.2]; SETS.realkalye.env.shadowExtent = 13;
+}
+function buildRealSari() { // sari-sari store + tricycle, jars/bottles, yero roof
+  const it = [], dyn = []; seed(2221);
+  addTo(it, flatQuad(0, -0.03, 9, 46, 26), { tex: realGrassTex(), color: [1, 1, 1] });
+  addTo(it, new Geo().box(-23, 23, -0.02, 0.0, -3.5, 5.9, 4.6), { tex: realDirtTex(), color: [1, 1, 1] });
+  const store = new Geo(); store.box(-3.6, 3.6, 0, 3.15, 6.6, 9.6, 2.6);
+  addTo(it, store, { tex: realConcreteTex(), color: hx("#f0c86a"), outline: 0.016 });
+  const roof = new Geo();
+  roof.hexa([[-4.0, 3.12, 9.95], [4.0, 3.12, 9.95], [4.0, 3.12, 6.25], [-4.0, 3.12, 6.25],
+             [-4.0, 4.05, 8.1], [4.0, 4.05, 8.1], [4.0, 4.05, 8.1], [-4.0, 4.05, 8.1]], 0.62);
+  addTo(it, roof, { tex: realYeroTex(), color: hx("#b85a44"), outline: 0.016 });
+  const awn = new Geo();
+  awn.hexa([[-3.85, 2.62, 6.55], [3.85, 2.62, 6.55], [3.85, 2.3, 5.45], [-3.85, 2.3, 5.45],
+            [-3.85, 2.72, 6.55], [3.85, 2.72, 6.55], [3.85, 2.4, 5.45], [-3.85, 2.4, 5.45]], 0.7);
+  addTo(it, awn, { tex: awningTex("#2a9a6a", "#f4ecd8"), color: [1, 1, 1], outline: 0.012 });
+  const shelf = new Geo(); shelf.box(-3.25, 3.25, 0.42, 2.3, 6.42, 6.6);
+  addTo(it, shelf, { tex: realWoodTex(), color: [0.72, 0.62, 0.52], outline: 0.012 });
+  const goodsCols = ["#c83a3a", "#e8a83a", "#2a8a5e", "#2a6ac8", "#e87ab8", "#f0e6cc"];
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 15; i++) {
+    const gx = -3.05 + i * 0.435, gy = 0.58 + r * 0.46;
+    if ((i + r) % 3 === 0) { const jar = new Geo(); jar.cyl([gx, gy + 0.17, 6.34], 0.13, 0.34, "y", 14);
+      addTo(it, jar, { color: hx(goodsCols[(i + r) % 6]), spec: 1.1, rough: 0.22, outline: 0.006 }); }
+    else { const g = new Geo(); g.box(gx - 0.16, gx + 0.16, gy, gy + 0.36, 6.26, 6.42);
+      addTo(it, g, { color: hx(goodsCols[(i + r) % 6]), outline: 0.005, noShadow: true }); }
+  }
+  detailSign(it, 0, 3.48, 6.42, 4.9, 1.0, ["ALING NENA'S", ["SARI-SARI STORE", 0.8]], "#f4ecd8", "#b8322c");
+  detailSign(it, -2.85, 1.55, 6.34, 1.05, 0.5, ["MAY YELO", ["₱5", 0.85]], "#ffffff", "#1e4a7a");
+  detailSign(it, 2.9, 1.62, 6.34, 1.15, 0.5, ["LOAD NA", ["DITO", 0.85]], "#26302a", "#ffd36a");
+  const crates = new Geo();
+  for (const [cx, cy, cz] of [[-3.15, 0.32, 5.75], [-3.15, 0.95, 5.8], [3.25, 0.32, 5.85]]) crates.box(cx - 0.44, cx + 0.44, cy - 0.31, cy + 0.31, cz - 0.38, cz + 0.38);
+  addTo(it, crates, { tex: realWoodTex(), color: [1, 1, 1], outline: 0.012 });
+  contactShadow(it, -3.15, 5.75, 0.62, 0.5); contactShadow(it, 3.25, 5.85, 0.62, 0.5);
+  palmTree(it, -4.6, 6.9, 1.0); palmTree(it, 4.7, 7.3, 0.9);
+  bunting(it, -4.4, 4.4, 4.5, 5.9, 0.5, 16);
+  vehicleTricycle(it, 0.1, 3.5, 0.97); realTrikeDetail(it, 0.1, 3.5, 0.97);
+  grassTufts(it, 2222, 60, -6.5, 6.5, 0.4, 6.2, "#4a7a3e", 1.6);
+  cloudPuffs(it, 2223, 6, 9.8, 22);
+  dyn.push({ kind: "clouds", x: 0, y: 10.4, z: 21, s: 1.05 });
+  SETS.realsari = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realsari.env.shadowCenter = [0, 0, 4.4]; SETS.realsari.env.shadowExtent = 13;
+}
+function buildRealCafe() { // cafe interior + kalan/kaldero, wood, capiz glow, steam
+  const it = [], dyn = []; seed(2231);
+  TX.realCafeWall = wallpaperTex("#c4a476", "#b08e60", "#f0e0b8");
+  room(it, TX.realCafeWall, realWoodTex(), 6, 6, 3.4, null);
+  detailSign(it, 0, 2.86, 5.9, 3.3, 0.86, ["KAPE ALAMID", ["PREMIUM", 0.62]], "#2e1e14", "#e8c87a");
+  addTo(it, picQuad(-1.95, 1.85, 5.96, 0.95, 1.25), { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.5), mode: 2, toonLight: 0, noShadow: true });
+  glassShine(it, -1.95, 1.85, 5.94, 0.95, 1.25);
+  const wf = new Geo(); wf.box(-2.5, -1.4, 2.5, 2.58, 5.88, 5.98); wf.box(-2.5, -1.4, 1.14, 1.22, 5.88, 5.98);
+  wf.box(-2.5, -2.42, 1.22, 2.5, 5.9, 5.98); wf.box(-1.48, -1.4, 1.22, 2.5, 5.9, 5.98);
+  addTo(it, wf, { tex: realWoodTex(), color: [0.6, 0.5, 0.42], outline: 0.012 });
+  detailSign(it, 1.28, 2.0, 5.9, 1.05, 0.95, ["MENU", ["ALAMID ₱₱₱", 0.62], ["BARAKO ₱", 0.62]], "#26302a", "#f2e6c8");
+  const beams = new Geo(); for (const bz of [1.2, 3.0, 4.8]) beams.box(-6, 6, 3.18, 3.4, bz - 0.14, bz + 0.14);
+  addTo(it, beams, { tex: realWoodTex(), color: [0.62, 0.52, 0.44], outline: 0.012 });
+  // counter + jars (back right)
+  addTo(it, new Geo().box(1.15, 2.75, 0, 1.02, 5.05, 5.85, 1.2), { tex: realWoodTex(), color: [0.85, 0.76, 0.66], outline: 0.014 });
+  addTo(it, new Geo().box(1.08, 2.82, 1.02, 1.1, 4.98, 5.92), { tex: realWoodTex(), color: [0.66, 0.56, 0.46], outline: 0.012 });
+  for (let i = 0; i < 3; i++) {
+    const jar = new Geo(); jar.cyl([1.45 + i * 0.46, 1.34, 5.45], 0.15, 0.46, "y", 16);
+    addTo(it, jar, { color: hx("#7a5230"), spec: 1.25, rough: 0.18, outline: 0.008 });
+    const lid = new Geo(); lid.cyl([1.45 + i * 0.46, 1.6, 5.45], 0.16, 0.07, "y", 16);
+    addTo(it, lid, { color: hx("#c8ccd4"), spec: 1.5, rough: 0.16, outline: 0.007 });
+  }
+  contactShadow(it, 1.95, 5.35, 1.0, 0.55, 0.01);
+  // table + cup + cake (centre-right)
+  addTo(it, new Geo().box(0.15, 2.35, 0.74, 0.81, 3.55, 4.6, 1.1), { tex: realWoodTex(), color: [0.9, 0.8, 0.7], outline: 0.012 });
+  const tl = new Geo(); for (const x of [0.32, 2.18]) for (const z of [3.7, 4.45]) tl.box(x - 0.05, x + 0.05, 0, 0.74, z - 0.05, z + 0.05);
+  addTo(it, tl, { tex: realWoodTex(), color: [0.6, 0.5, 0.42], outline: 0.008 });
+  contactShadow(it, 1.25, 4.05, 1.25, 0.62, 0.01);
+  const cup = new Geo(); cup.cyl([0.85, 0.885, 4.0], 0.145, 0.15, "y", 20);
+  addTo(it, cup, { color: hx("#f6f2ea"), spec: 1.1, rough: 0.22, outline: 0.008 });
+  const cof = new Geo(); cof.cyl([0.85, 0.955, 4.0], 0.125, 0.02, "y", 20);
+  addTo(it, cof, { color: hx("#3e2412"), spec: 1.7, rough: 0.08, noShadow: true });
+  dyn.push({ kind: "smoke", x: 0.85, y: 1.02, z: 4.0, s: 0.32 }); // singaw ng kape
+  const saucer = new Geo(); saucer.cyl([0.85, 0.825, 4.0], 0.21, 0.03, "y", 22);
+  addTo(it, saucer, { color: hx("#f6f2ea"), spec: 1.0, outline: 0.007 });
+  const cake = new Geo(); cake.cyl([1.65, 0.9, 4.25], 0.19, 0.15, "y", 22);
+  addTo(it, cake, { color: hx("#e8b8c8"), outline: 0.008 });
+  const cherryTop = new Geo(); cherryTop.sphere([1.65, 1.02, 4.25], 0.05, 12);
+  addTo(it, cherryTop, { color: hx("#c92a2a"), spec: 1.3, rough: 0.2, outline: 0.004 });
+  // kalan + kaldero (foreground left) with apoy/usok
+  const seat = kalanDetail(it, -1.55, 3.15, 1.18, dyn);
+  kaldero(it, -1.55, seat, 3.15, 1.18, dyn);
+  contactShadow(it, -1.55, 3.15, 0.85, 0.7, 0.01);
+  const woodpile = new Geo();
+  for (let i = 0; i < 5; i++) woodpile.cyl([-2.5, 0.11 + Math.floor(i / 3) * 0.19, 3.0 + (i % 3) * 0.24], 0.085, 0.9, "x", 10);
+  addTo(it, woodpile, { tex: realWoodTex(), color: [0.8, 0.7, 0.6], outline: 0.01 });
+  for (const lx of [-2.3, 2.3]) { // pendant lamps with glow
+    const cord = new Geo(); cord.cyl([lx, 3.05, 3.1], 0.02, 0.7, "y", 6); addTo(it, cord, { color: [0.1, 0.1, 0.1] });
+    const shade = new Geo(); shade.cone([lx, 2.42, 3.1], 0.42, 0.1, 0.34, 22);
+    addTo(it, shade, { color: hx("#2f6a5a"), spec: 1.2, rough: 0.3, outline: 0.012 });
+    const bulb = new Geo(); bulb.sphere([lx, 2.4, 3.1], 0.11, 16);
+    addTo(it, bulb, { color: [1, 0.9, 0.7], em: lin("#ffcf8a", 3.2), noShadow: true });
+  }
+  addTo(it, new Geo().box(-1.9, 1.9, 0.012, 0.03, 3.2, 5.4, 1.15), { tex: banigTex(), color: [1, 1, 1], outline: 0.006 });
+  SETS.realcafe = { items: it, env: envInterior("#ffd9a8", [-0.3, 0.8, 0.5], "#7a5a3e", 1.18), dyn };
+  SETS.realcafe.env.shadowCenter = [0, 0.8, 3.2]; SETS.realcafe.env.shadowExtent = 7;
+}
+function buildRealDagat() { // dagat: water reflection, sand, bangka, haze islands
+  const it = [], dyn = []; seed(2241);
+  addTo(it, new Geo().box(-24, 24, -0.08, -0.04, 2.2, 40, 6), { tex: realWaterTex(), color: [1, 1, 1], spec: 1.7, rough: 0.08, noShadow: true });
+  addTo(it, new Geo().box(-24, 24, -0.04, 0.0, -8, 2.7, 5), { tex: realSandTex(), color: [1, 1, 1] });
+  const wet = new Geo(); wet.quad([24, 0.012, 1.7], [-24, 0.012, 1.7], [-24, 0.012, 2.85], [24, 0.012, 2.85], [[0, 0], [16, 0], [16, 1], [0, 1]]);
+  addTo(it, wet, { tex: realSandTex(), color: [0.78, 0.74, 0.68], spec: 1.4, rough: 0.12, noShadow: true }); // wet sand sheen
+  const foam = new Geo(); seed(2242);
+  for (let i = 0; i < 16; i++) foam.ellip([-9 + i * 1.2, 0.045, 2.55 + Math.sin(i * 2.1) * 0.18], [0.58, 0.03, 0.15], 12);
+  for (let i = 0; i < 12; i++) foam.ellip([-7.5 + i * 1.35, 0.04, 3.6 + Math.cos(i * 1.7) * 0.2], [0.5, 0.025, 0.12], 12);
+  addTo(it, foam, { color: hx("#ffffff"), em: lin("#ffffff", 0.3), outline: 0, noShadow: true });
+  const glint = new Geo(); // sun path on water
+  for (let i = 0; i < 9; i++) glint.quad([2.6 - i * 0.16, 0.02, 5 + i * 1.7], [0.7 - i * 0.1, 0.02, 5 + i * 1.7],
+    [0.7 - i * 0.1, 0.02, 5.7 + i * 1.7], [2.6 - i * 0.16, 0.02, 5.7 + i * 1.7], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, glint, { color: hx("#fff2d8"), em: lin("#ffe9b8", 0.5), spec: 1.9, rough: 0.05, outline: 0, noShadow: true });
+  hazeHills(it, 2243);
+  const isl = new Geo(); isl.ellip([-8.5, 0.35, 19], [4.6, 1.6, 2], 16); isl.ellip([9, 0.3, 20], [5.2, 1.35, 2], 16);
+  addTo(it, isl, { tex: realLeafTex(), color: [0.9, 1.0, 0.92], outline: 0.01, noShadow: true });
+  palmTree(it, -3.8, 1.3, 1.08); palmTree(it, 4.1, 1.7, 0.92);
+  contactShadow(it, -3.5, 1.45, 0.9, 0.6); contactShadow(it, 4.3, 1.85, 0.8, 0.55);
+  kuboHouse(it, 3.7, 5.6, 0.72);
+  rockCluster(it, -3.2, 2.5, 0.62, 2244);
+  vehicleBangka(it, -0.35, 3.85, 1.08); realBangkaDetail(it, -0.35, 3.85, 1.08);
+  cloudPuffs(it, 2245, 7, 9.4, 23);
+  dyn.push({ kind: "water", x: -0.4, y: 0.05, z: 4.6, s: 1.15 }, { kind: "water", x: -3.0, y: 0.05, z: 6.6, s: 0.9 },
+           { kind: "clouds", x: 0, y: 10.0, z: 22, s: 1.1 });
+  SETS.realdagat = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realdagat.env.shadowCenter = [0, 0, 4.2]; SETS.realdagat.env.shadowExtent = 13;
+}
+function buildRealPastulan() { // pastulan: grass, bakod, puno, dayami, labangan
+  const it = [], dyn = []; seed(2251);
+  addTo(it, new Geo().box(-24, 24, -0.07, -0.02, -8, 34, 5.5), { tex: realGrassTex(), color: [1, 1, 1] });
+  addTo(it, flatQuad(0.4, 0.012, 3.6, 2.0, 9), { tex: realDirtTex(), color: [1, 1, 1] }); // daang lupa
+  hazeHills(it, 2252);
+  aniFence(it, 7.8, -8, 8, 1.12);
+  realTree(it, 4.1, 6.5, 1.08, 2253);
+  realTree(it, -5.0, 8.8, 0.92, 2254);
+  palmTree(it, -5.9, 11.5, 1.0);
+  aniHay(it, -3.1, 5.8, 0.98); contactShadow(it, -3.1, 5.8, 0.95, 0.7);
+  aniTrough(it, 2.6, 6.1, 1.02); contactShadow(it, 2.6, 6.1, 0.95, 0.55);
+  const troughShine = new Geo(); troughShine.quad([3.25, 0.52, 5.92], [1.95, 0.52, 5.92], [1.95, 0.52, 6.28], [3.25, 0.52, 6.28], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, troughShine, { tex: realWaterTex(), color: [1.1, 1.1, 1.1], spec: 1.8, rough: 0.06, outline: 0, noShadow: true });
+  rockCluster(it, -3.6, 2.2, 0.62, 2255);
+  grassTufts(it, 2256, 150, -7, 7, 0.4, 7.6, "#477a3a", 0.4);
+  flowers(it, 2257, 36, -6.5, 6.5, 0.6, 7.4);
+  const post = new Geo(); post.box(1.72, 1.86, 0, 1.78, 7.15, 7.29); addTo(it, post, { tex: realWoodTex(), color: [0.8, 0.7, 0.6], outline: 0.01 });
+  detailSign(it, 1.79, 2.02, 7.12, 2.0, 0.46, ["PASTULAN"], "#f4ecd8", "#2e6a34");
+  cloudPuffs(it, 2258, 6, 9.8, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.4, z: 22, s: 1.1 });
+  SETS.realpastulan = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realpastulan.env.shadowCenter = [0, 0, 4.6]; SETS.realpastulan.env.shadowExtent = 13;
+}
+function buildRealPalengke() { // palengke: stalls, awnings, gulay/prutas/isda, signage
+  const it = [], dyn = []; seed(2261);
+  addTo(it, new Geo().box(-24, 24, -0.05, -0.01, -8, 30, 5), { tex: realConcreteTex(), color: [0.9, 0.9, 0.88] });
+  const wet = new Geo(); wet.ellip([2.4, 0.012, 1.7], [1.5, 0.014, 0.6], 20); wet.ellip([-3.1, 0.012, 2.6], [1.1, 0.014, 0.5], 18);
+  addTo(it, wet, { tex: realWaterTex(), color: [1.05, 1.05, 1.05], spec: 1.8, rough: 0.06, outline: 0, noShadow: true }); // basang sahig
+  buildingRow(it, 11.5, 0.9);
+  hazeHills(it, 2262);
+  const stall = (cx, cz, awnCol, signLines, kind) => {
+    addTo(it, new Geo().box(cx - 1.55, cx + 1.55, 0.72, 0.82, cz - 0.75, cz + 0.75, 1.1),
+      { tex: realWoodTex(), color: [0.92, 0.84, 0.74], outline: 0.013 });
+    const legs = new Geo(); for (const dx of [-1.42, 1.42]) for (const dz of [-0.62, 0.62])
+      legs.box(cx + dx - 0.055, cx + dx + 0.055, 0, 0.72, cz + dz - 0.055, cz + dz + 0.055);
+    addTo(it, legs, { tex: realWoodTex(), color: [0.66, 0.56, 0.46], outline: 0.009 });
+    for (const dx of [-1.6, 1.6]) for (const dz of [-0.8, 0.8]) {
+      const p = new Geo(); p.cyl([cx + dx, 1.45, cz + dz], 0.05, 2.9, "y", 10);
+      addTo(it, p, { tex: realBambooTex(), color: [1, 1, 1], outline: 0.008 });
+    }
+    const awn = new Geo();
+    awn.quad([cx + 1.95, 2.62, cz - 1.15], [cx - 1.95, 2.62, cz - 1.15], [cx - 1.95, 3.25, cz + 1.05], [cx + 1.95, 3.25, cz + 1.05],
+             [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    addTo(it, awn, { tex: awningTex(awnCol, "#f4ecd8"), color: [1, 1, 1], outline: 0.012 });
+    detailSign(it, cx, 2.28, cz - 0.92, 2.5, 0.52, signLines, "#f4ecd8", "#7a2e1e");
+    contactShadow(it, cx, cz, 1.85, 1.0);
+    // goods piles on the table
+    const piles = kind === "isda" ? ["#a8c8d8", "#8ab4cc", "#c8dce8"] : kind === "prutas" ? ["#e8872a", "#c92a2a", "#f2c94c"] : ["#4a9a44", "#67b854", "#e8872a"];
+    piles.forEach((col, pi) => {
+      const px = cx - 0.95 + pi * 0.95, goods = new Geo(); seed(2270 + pi + Math.round(cx * 10));
+      for (let i = 0; i < 22; i++) { const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.34;
+        if (kind === "isda") goods.ellip([px + Math.cos(a) * rr, 0.9 + (1 - rr) * 0.1, cz + Math.sin(a) * rr * 0.7], [0.2, 0.055, 0.075], 10);
+        else goods.sphere([px + Math.cos(a) * rr, 0.92 + (1 - rr) * 0.16, cz + Math.sin(a) * rr * 0.75], 0.105, 11); }
+      addTo(it, goods, { color: hx(col), spec: kind === "isda" ? 1.3 : 0.65, rough: kind === "isda" ? 0.22 : 0.45, outline: 0.006 });
+      if (kind === "isda") { const ice = new Geo(); ice.box(px - 0.48, px + 0.48, 0.82, 0.88, cz - 0.42, cz + 0.42);
+        addTo(it, ice, { color: hx("#eaf6ff"), em: lin("#dff2ff", 0.3), spec: 1.4, rough: 0.15, outline: 0.006 }); }
+      detailSign(it, px, 1.28, cz - 0.86, 0.62, 0.3, [kind === "isda" ? "₱180/KILO" : kind === "prutas" ? "₱60/KILO" : "₱40/TALI"], "#ffffff", "#26302a");
+    });
+    for (const lx of [-1.1, 1.1]) { // hanging bulb under awning
+      const cord = new Geo(); cord.cyl([cx + lx, 2.62, cz - 0.7], 0.016, 0.34, "y", 6); addTo(it, cord, { color: [0.12, 0.12, 0.12] });
+      const bulb = new Geo(); bulb.sphere([cx + lx, 2.42, cz - 0.7], 0.075, 14);
+      addTo(it, bulb, { color: [1, 0.9, 0.7], em: lin("#ffcf8a", 2.4), noShadow: true });
+    }
+  };
+  stall(0, 4.6, "#c83a3a", ["PALENGKE NG SAN ISIDRO", ["SARIWA ARAW-ARAW", 0.62]], "gulay");
+  stall(-3.9, 6.3, "#2a7a6a", ["ISDA", ["BAGONG HULI", 0.66]], "isda");
+  stall(3.9, 6.3, "#2a5a9a", ["PRUTAS", ["MATAMIS", 0.66]], "prutas");
+  const crates = new Geo();
+  for (const [cx, cy, cz] of [[-2.15, 0.32, 3.6], [-2.15, 0.95, 3.66], [2.25, 0.32, 3.75], [2.25, 0.32, 4.65]])
+    crates.box(cx - 0.44, cx + 0.44, cy - 0.31, cy + 0.31, cz - 0.38, cz + 0.38);
+  addTo(it, crates, { tex: realWoodTex(), color: [1, 1, 1], outline: 0.012 });
+  contactShadow(it, -2.15, 3.6, 0.62, 0.5); contactShadow(it, 2.25, 4.1, 0.62, 0.75);
+  bunting(it, -4.8, 4.8, 4.6, 5.2, 0.55, 18);
+  palmTree(it, -5.6, 7.6, 0.95); palmTree(it, 5.7, 7.9, 0.9);
+  cloudPuffs(it, 2263, 6, 10.0, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.6, z: 22, s: 1.05 });
+  SETS.realpalengke = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.realpalengke.env.shadowCenter = [0, 0, 4.8]; SETS.realpalengke.env.shadowExtent = 13;
+}
+
+// ---- ep5 Itlog na Niluto sa Ihi (tongzi dan, Dongyang) sets, realistic ----
+// Visual safety: vendor/kaldero/itlog/closed buckets/stall/adult customers only.
+function eggPile(it, cx, cy, cz, s, n = 14, cracked = false, sd = 3101) {
+  seed(sd);
+  const cols = ["#f2e3c2", "#e8d3a8", "#d9b98a", "#f6ecd4"];
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.62;
+    const ex = cx + (Math.cos(a) * rr) * s, ez = cz + (Math.sin(a) * rr * 0.8) * s;
+    const ey = cy + (0.1 + (1 - rr) * 0.14 + rnd() * 0.05) * s;
+    const g = new Geo(); g.ellip([ex, ey, ez], [0.105 * s, 0.135 * s, 0.105 * s], 14);
+    addTo(it, g, { color: hx(cols[i % 4]), spec: 0.55, rough: 0.4, outline: 0.007 });
+    if (cracked) { const cr = new Geo();
+      cr.box(ex - 0.09 * s, ex + 0.09 * s, ey + 0.02 * s, ey + 0.045 * s, ez - 0.115 * s, ez - 0.1 * s);
+      cr.box(ex - 0.02 * s, ex + 0.005 * s, ey - 0.06 * s, ey + 0.05 * s, ez - 0.115 * s, ez - 0.1 * s);
+      addTo(it, cr, { color: hx("#6a5138"), outline: 0 }); }
+  }
+}
+function eggPot(it, x, z, s = 1, dyn = null, cracked = false) { // malaking kaldero, kumukulo
+  const seat = kalanDetail(it, x, z, 1.25 * s, dyn);
+  const y = seat;
+  dEll(it, x, y, z, s, 0, 0.34, 0, 0.62, 0.36, 0.62, "#8f959e", { spec: 0.9, rough: 0.28 }, 22); // body
+  dEll(it, x, y, z, s, 0, 0.12, 0, 0.55, 0.18, 0.55, "#33302c", { spec: 0.3 }, 18);               // soot bottom
+  dCyl(it, x, y, z, s, 0, 0.6, 0, 0.58, 0.22, "y", "#a6adb6", { spec: 0.95, rough: 0.22 });       // neck
+  dCyl(it, x, y, z, s, 0, 0.72, 0, 0.63, 0.06, "y", "#c9ced6", { spec: 1.0, rough: 0.18 });       // rim
+  dCyl(it, x, y, z, s, 0, 0.7, 0, 0.55, 0.035, "y", "#c98a3a", { spec: 0.85, em: lin("#a86a24", 0.3) }); // kumukulong likido
+  const bub = new Geo(); seed(3111);
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, rr = Math.sqrt(rnd()) * 0.46;
+    bub.sphere([x + Math.cos(a) * rr * s, y + (0.73 + rnd() * 0.045) * s, z + Math.sin(a) * rr * s], (0.035 + rnd() * 0.04) * s, 9); }
+  addTo(it, bub, { color: hx("#f2d8a0"), em: lin("#e8b860", 0.35), spec: 0.9, outline: 0.004 }); // bula
+  eggPile(it, x, y + 0.66 * s, z, s, 15, cracked, cracked ? 3121 : 3101);
+  for (const sx of [-1, 1]) {
+    dTube(it, x, y, z, s, [sx * 0.58, 0.55, 0], [sx * 0.84, 0.66, 0], 0.045, "#565b64");
+    dTube(it, x, y, z, s, [sx * 0.84, 0.66, 0], [sx * 0.58, 0.74, 0], 0.045, "#565b64");
+  }
+  if (dyn) dyn.push({ kind: "smoke", x: x - 0.15 * s, y: y + 0.95 * s, z, s: 0.8 * s }); // singaw
+  contactShadow(it, x, z, 0.95 * s, 0.8 * s);
+  return y + 0.78 * s; // rim height
+}
+function eggCrate(it, x, z, s = 1, sd = 3131) {
+  dBox(it, x, 0, z, s, -0.55, 0.55, 0.02, 0.3, -0.42, 0.42, "#a87848");
+  dBox(it, x, 0, z, s, -0.58, 0.58, 0.3, 0.38, -0.45, 0.45, "#8a6238");
+  eggPile(it, x, 0.3 * s, z, 0.82 * s, 12, false, sd);
+  contactShadow(it, x, z, 0.72 * s, 0.55 * s);
+}
+function closedBucket(it, x, z, s = 1, col = "#3a6ac8") { // saradong balde, neutral
+  dCyl(it, x, 0, z, s, 0, 0.34, 0, 0.34, 0.68, "y", col, { spec: 0.6, rough: 0.4 });
+  dCyl(it, x, 0, z, s, 0, 0.7, 0, 0.37, 0.07, "y", "#e8e2d4", { spec: 0.5 }); // takip
+  dTube(it, x, 0, z, s, [-0.34, 0.62, 0], [0, 1.02, 0], 0.03, "#565b64");
+  dTube(it, x, 0, z, s, [0, 1.02, 0], [0.34, 0.62, 0], 0.03, "#565b64");
+  contactShadow(it, x, z, 0.48 * s, 0.42 * s);
+}
+function halvedEggs(it, x, y, z, s = 1) { // plato: dilaw na puti, berdeng pula
+  dCyl(it, x, y, z, s, 0, 0.03, 0, 0.52, 0.05, "y", "#f4f1ea", { spec: 0.8 });
+  for (const [dx, dz] of [[-0.24, 0.05], [0.05, -0.16], [0.28, 0.14]]) {
+    dEll(it, x, y, z, s, dx, 0.1, dz, 0.17, 0.09, 0.22, "#f2d98a", { spec: 0.55 }, 16);      // dilaw na puti
+    dEll(it, x, y, z, s, dx, 0.16, dz, 0.085, 0.055, 0.11, "#6a7a3a", { spec: 0.5 }, 14);     // berdeng pula
+  }
+}
+function itlogGround(it, col = "#9a958c") {
+  addTo(it, new Geo().box(-24, 24, -0.05, -0.01, -8, 30, 5), { tex: realConcreteTex(), color: hx(col) });
+  const wet = new Geo(); wet.ellip([2.6, 0.012, 1.6], [1.4, 0.014, 0.55], 18); wet.ellip([-3.2, 0.012, 2.4], [1.0, 0.014, 0.45], 16);
+  addTo(it, wet, { tex: realWaterTex(), color: [1.05, 1.05, 1.05], spec: 1.8, rough: 0.06, outline: 0, noShadow: true });
+}
+function dongyangRow(it, frontZ = 9.5) {
+  buildingRow(it, frontZ, 0.92, [
+    { x: 3.55, w: 3.5, h: 3.9, col: "#f2d8b8", sign: ["DONGYANG", ["TONGZI DAN", 0.62]], signBg: "#8a2e2a", signFg: "#fff4dc", awn: ["#c83a3a", "#f4ecd8"], kind: "tindahan" },
+    { x: 0, w: 3.3, h: 4.6, col: "#cfe0dc", sign: ["ITLOG", ["SARIWA ARAW-ARAW", 0.58]], signBg: "#7a4a1e", signFg: "#fff4dc", awn: ["#e8872a", "#f4ecd8"], kind: "tindahan" },
+    { x: -3.55, w: 3.5, h: 4.0, col: "#e8dcc8", sign: ["TSAA", ["MAIN IT NA TSAA", 0.58]], signBg: "#2f5c4a", signFg: "#fff4dc", awn: ["#2a9a6a", "#f4ecd8"], kind: "botika" },
+  ]);
+}
+function itlogStall(it, cx, cz, dyn, cracked = false) {
+  for (const dx of [-1.7, 1.7]) for (const dz of [-0.85, 0.85]) {
+    const p = new Geo(); p.cyl([cx + dx, 1.5, cz + dz], 0.055, 3.0, "y", 10);
+    addTo(it, p, { tex: realBambooTex(), color: [1, 1, 1], outline: 0.008 });
+  }
+  const awn = new Geo();
+  awn.quad([cx + 2.1, 2.78, cz - 1.25], [cx - 2.1, 2.78, cz - 1.25], [cx - 2.1, 3.42, cz + 1.15], [cx + 2.1, 3.42, cz + 1.15],
+           [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  addTo(it, awn, { tex: awningTex("#c83a3a", "#f4ecd8"), color: [1, 1, 1], outline: 0.012 });
+  detailSign(it, cx, 2.42, cz - 1.02, 2.9, 0.58, ["TONGZI DAN", ["ITLOG NG DONGYANG", 0.6]], "#8a2e2a", "#fff4dc");
+  eggPot(it, cx - 0.55, cz + 0.15, 1.05, dyn, cracked);
+  eggCrate(it, cx + 1.25, cz - 0.25, 0.95, 3141);
+  closedBucket(it, cx + 1.55, cz + 0.85, 0.9, "#3a6ac8");
+  closedBucket(it, cx - 1.75, cz + 0.8, 0.85, "#e8872a");
+  for (const lx of [-1.2, 1.2]) {
+    const cord = new Geo(); cord.cyl([cx + lx, 2.78, cz - 0.8], 0.016, 0.36, "y", 6); addTo(it, cord, { color: [0.12, 0.12, 0.12] });
+    const bulb = new Geo(); bulb.sphere([cx + lx, 2.56, cz - 0.8], 0.08, 14);
+    addTo(it, bulb, { color: [1, 0.9, 0.7], em: lin("#ffcf8a", 2.2), noShadow: true });
+    const lant = new Geo(); lant.ellip([cx + lx * 1.45, 2.62, cz - 0.9], [0.16, 0.2, 0.16], 14);
+    addTo(it, lant, { color: hx("#c8322c"), em: lin("#ff5a3a", 0.55), outline: 0.008 }); // parol/lantern
+  }
+  contactShadow(it, cx, cz, 2.1, 1.15);
+}
+function buildItlogStall() {
+  const it = [], dyn = []; seed(3201);
+  itlogGround(it); dongyangRow(it, 10.5); hazeHills(it, 3202);
+  itlogStall(it, 0, 4.7, dyn, false);
+  punoDetail(it, -4.6, 6.8, 1.0, 3211); punoDetail(it, 4.8, 7.2, 0.9, 3212);
+  cloudPuffs(it, 3203, 6, 10.2, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.8, z: 22, s: 1.05 });
+  SETS.itlogstall = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.itlogstall.env.shadowCenter = [0, 0, 4.6]; SETS.itlogstall.env.shadowExtent = 13;
+}
+function buildItlogClose() {
+  const it = [], dyn = []; seed(3221);
+  itlogGround(it); dongyangRow(it, 11.5); hazeHills(it, 3222);
+  eggPot(it, -0.35, 3.6, 1.45, dyn, true);
+  eggCrate(it, 1.65, 3.1, 1.0, 3231);
+  closedBucket(it, -2.0, 3.9, 0.95, "#3a6ac8");
+  halvedEggs(it, 1.35, 0.62, 4.35, 1.0);
+  dBox(it, 1.35, 0, 4.35, 1, -0.62, 0.62, 0.5, 0.62, -0.5, 0.5, "#8a6238"); // maliit na mesa
+  for (const dx of [-0.5, 0.5]) for (const dz of [-0.38, 0.38])
+    dBox(it, 1.35, 0, 4.35, 1, dx - 0.05, dx + 0.05, 0, 0.5, dz - 0.05, dz + 0.05, "#6e4c2a");
+  punoDetail(it, 4.4, 7.0, 0.95, 3232);
+  cloudPuffs(it, 3223, 5, 10.2, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.8, z: 22, s: 1.0 });
+  SETS.itlogclose = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.itlogclose.env.shadowCenter = [0, 0, 3.8]; SETS.itlogclose.env.shadowExtent = 11;
+}
+function buildItlogStreet() {
+  const it = [], dyn = []; seed(3241);
+  itlogGround(it, "#8f8a82"); dongyangRow(it, 9.0); hazeHills(it, 3242);
+  detailSign(it, 0, 4.35, 7.6, 4.6, 0.95, ["DONGYANG", ["LUNGSOD NG ITLOG", 0.58]], "#8a2e2a", "#fff4dc");
+  for (const sx of [-1, 1]) dCyl(it, sx * 2.5, 0, 7.6, 1, 0, 2.1, 0, 0.09, 4.2, "y", "#8a2e2a");
+  itlogStall(it, -2.9, 5.6, dyn, false);
+  eggCrate(it, 2.6, 4.4, 1.0, 3251); eggCrate(it, 2.6, 5.5, 0.9, 3252);
+  punoDetail(it, 4.9, 6.6, 1.05, 3253); punoDetail(it, -5.2, 7.4, 0.9, 3254);
+  cloudPuffs(it, 3243, 6, 10.4, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 11, z: 22, s: 1.1 });
+  SETS.itlogstreet = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.itlogstreet.env.shadowCenter = [0, 0, 5.2]; SETS.itlogstreet.env.shadowExtent = 14;
+}
+function buildItlogClinic() {
+  const it = [], dyn = []; seed(3261);
+  itlogGround(it, "#a8a49c");
+  buildingRow(it, 9.5, 0.95, [
+    { x: 3.55, w: 3.5, h: 3.9, col: "#e8f0ee", sign: ["CLINIC", ["DOKTOR", 0.66]], signBg: "#1e6a8a", signFg: "#ffffff", awn: ["#2a9ac8", "#f4ecd8"], kind: "botika" },
+    { x: 0, w: 3.3, h: 4.6, col: "#ffffff", sign: ["OSPITAL", ["ALAGA SA KALUSUGAN", 0.54]], signBg: "#1e6a4a", signFg: "#ffffff", awn: ["#2a9a6a", "#f4ecd8"], kind: "botika" },
+    { x: -3.55, w: 3.5, h: 4.0, col: "#f2e8d8", sign: ["BOTIKA", ["GAMOT", 0.66]], signBg: "#1e6a4a", signFg: "#ffffff", awn: ["#2a6ac8", "#f4ecd8"], kind: "botika" },
+  ]);
+  hazeHills(it, 3262);
+  dBox(it, 0, 0, 4.6, 1, -1.3, 1.3, 0.42, 0.55, -0.32, 0.32, "#8a6238"); // bench
+  for (const dx of [-1.1, 1.1]) dBox(it, 0, 0, 4.6, 1, dx - 0.07, dx + 0.07, 0, 0.42, -0.26, 0.26, "#6e4c2a");
+  punoDetail(it, -4.4, 6.4, 1.0, 3271); punoDetail(it, 4.6, 6.8, 0.95, 3272);
+  cloudPuffs(it, 3263, 5, 10.2, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.8, z: 22, s: 1.0 });
+  SETS.itlogclinic = { items: it, env: richSky(envOutdoor("#eef4ff", 0.98)), dyn };
+  SETS.itlogclinic.env.shadowCenter = [0, 0, 4.8]; SETS.itlogclinic.env.shadowExtent = 13;
+}
+function buildItlogHeritage() {
+  const it = [], dyn = []; seed(3281);
+  itlogGround(it, "#b0a894"); dongyangRow(it, 11.0); hazeHills(it, 3282);
+  dBox(it, 0, 0, 5.6, 1, -1.9, 1.9, 0, 0.5, -0.55, 0.55, "#8a7a66");       // plinth
+  dBox(it, 0, 0, 5.6, 1, -1.55, 1.55, 0.5, 2.5, -0.28, 0.28, "#e8dfca");   // plaque stone
+  detailSign(it, 0, 1.72, 5.28, 2.85, 1.25, ["CULTURAL HERITAGE", ["2008 · DONGYANG", 0.72], ["TONGZI DAN", 0.72]], "#5a4632", "#f4e8c8");
+  for (const sx of [-1, 1]) {
+    dCyl(it, sx * 2.6, 0, 5.2, 1, 0, 2.4, 0, 0.05, 4.8, "y", "#c8ccd4", { spec: 0.8 });
+    dBox(it, sx * 2.6, 0, 5.2, 1, sx > 0 ? 0.04 : -0.95, sx > 0 ? 0.95 : -0.04, 4.05, 4.68, -0.025, 0.025, "#c8322c"); // pulang bandila
+    const fl = new Geo(); seed(3290 + sx);
+    for (let i = 0; i < 16; i++) fl.sphere([sx * 2.6 + (rnd() - 0.5) * 1.5, 0.22 + rnd() * 0.2, 4.2 + (rnd() - 0.5) * 0.7], 0.09, 9);
+    addTo(it, fl, { color: hx(sx > 0 ? "#e87ab8" : "#f2c94c"), outline: 0.005 }); // bulaklak tagsibol
+    dEll(it, sx * 2.6, 0, 4.2, 1, 0, 0.14, 0, 0.95, 0.18, 0.5, "#4a8a3e", {}, 14);
+  }
+  punoDetail(it, -4.8, 7.2, 1.0, 3293); punoDetail(it, 4.9, 7.4, 0.95, 3294);
+  cloudPuffs(it, 3283, 6, 10.4, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 11, z: 22, s: 1.05 });
+  SETS.itlogheritage = { items: it, env: richSky(envOutdoor("#ffe8c8", 0.98)), dyn };
+  SETS.itlogheritage.env.shadowCenter = [0, 0, 5.0]; SETS.itlogheritage.env.shadowExtent = 13;
+}
+function buildItlogTable() { // loob ng bahay: mesa, plato ng itlog, capiz
+  const it = [], dyn = []; seed(3301);
+  addTo(it, new Geo().box(-14, 14, -0.05, -0.01, -6, 16, 4), { tex: realWoodTex(), color: [0.95, 0.85, 0.72] });
+  addTo(it, new Geo().box(-9, 9, 0, 5.2, 7.6, 7.9, 2.2), { tex: concreteTex(), color: hx("#f2e2c4"), outline: 0.014 });
+  for (const wx of [-2.6, 2.6]) {
+    addTo(it, picQuad(wx, 3.1, 7.55, 2.2, 2.4), { tex: capizTex(), color: [1, 1, 1], em: lin("#ffe9b8", 0.4), mode: 2, toonLight: 0, noShadow: true });
+    dBox(it, wx, 0, 7.5, 1, -1.18, 1.18, 4.32, 4.46, -0.06, 0.06, "#5a3c20");
+    dBox(it, wx, 0, 7.5, 1, -1.18, 1.18, 1.78, 1.92, -0.06, 0.06, "#5a3c20");
+  }
+  detailSign(it, 0, 4.35, 7.52, 2.6, 0.62, ["TONGZI DAN", ["ITLOG NG DONGYANG", 0.6]], "#8a2e2a", "#fff4dc");
+  dBox(it, 0, 0, 4.3, 1, -1.85, 1.85, 0.78, 0.92, -0.85, 0.85, "#8a6238"); // mesa
+  for (const dx of [-1.6, 1.6]) for (const dz of [-0.65, 0.65])
+    dBox(it, 0, 0, 4.3, 1, dx - 0.07, dx + 0.07, 0, 0.78, dz - 0.07, dz + 0.07, "#6e4c2a");
+  halvedEggs(it, -0.55, 0.92, 4.15, 1.15);
+  halvedEggs(it, 0.75, 0.92, 4.55, 1.0);
+  eggCrate(it, 2.7, 3.6, 0.9, 3311);
+  for (const lx of [-1.4, 1.4]) {
+    const cord = new Geo(); cord.cyl([lx, 4.6, 4.3], 0.016, 1.0, "y", 6); addTo(it, cord, { color: [0.12, 0.12, 0.12] });
+    const lant = new Geo(); lant.ellip([lx, 3.95, 4.3], [0.24, 0.3, 0.24], 16);
+    addTo(it, lant, { color: hx("#c8322c"), em: lin("#ff5a3a", 0.7), outline: 0.008 });
+  }
+  dyn.push({ kind: "smoke", x: -0.55, y: 1.35, z: 4.15, s: 0.45 }); // singaw ng plato
+  SETS.itlogtable = { items: it, env: envInterior("#ffd9a8", [-0.3, 0.8, 0.5], "#7a5a3e", 1.12), dyn };
+  SETS.itlogtable.env.shadowCenter = [0, 0.8, 4.2]; SETS.itlogtable.env.shadowExtent = 9;
+}
+function buildItlogOld() { // lumang panahon: ninuno, lumang kalye at stall
+  const it = [], dyn = []; seed(3321);
+  itlogGround(it, "#a89880");
+  buildingRow(it, 10.5, 0.92, [
+    { x: 3.55, w: 3.5, h: 3.6, col: "#d8c8a8", sign: ["DONGYANG", ["LUMANG PANAHON", 0.56]], signBg: "#6a4a2e", signFg: "#f4e8c8", awn: ["#8a6a4a", "#e8dcc0"], kind: "tindahan" },
+    { x: 0, w: 3.3, h: 4.2, col: "#cbb894", sign: ["TONGZI DAN", ["TRADISYON", 0.62]], signBg: "#7a3a2a", signFg: "#f4e8c8", awn: ["#a86a4a", "#e8dcc0"], kind: "tindahan" },
+    { x: -3.55, w: 3.5, h: 3.8, col: "#e0d0ae", sign: ["TSAA", ["LUMANG TINDAHAN", 0.54]], signBg: "#4a5c48", signFg: "#f4e8c8", awn: ["#6a8a6a", "#e8dcc0"], kind: "botika" },
+  ]);
+  hazeHills(it, 3322);
+  itlogStall(it, 0.4, 4.9, dyn, true);
+  punoDetail(it, -4.7, 6.9, 1.05, 3331); rockCluster(it, 3.9, 3.4, 0.8, 3332);
+  cloudPuffs(it, 3323, 5, 10.2, 23);
+  dyn.push({ kind: "clouds", x: 0, y: 10.8, z: 22, s: 1.0 });
+  SETS.itlogold = { items: it, env: richSky(envOutdoor("#ffdfae", 0.96)), dyn };
+  SETS.itlogold.env.shadowCenter = [0, 0, 4.8]; SETS.itlogold.env.shadowExtent = 13;
+}
